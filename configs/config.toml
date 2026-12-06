@@ -21,16 +21,19 @@ mean_candidates = ["np", "np_exog", "np_ens"]
 # Références : le modèle doit les battre pour avoir une valeur (surveillées en continu)
 references = ["naive", "drift"]
 # Étude d'ablation et état de l'art (backtest uniquement)
-benchmarks = ["np_level", "np_default", "chronos", "ma20"]
+benchmarks = ["np_level", "np_default", "chronos", "ma20",
+              "lstm", "nhits", "patchtst", "tft", "tft_exog", "dlinear",   # entraînés sur KO (neuralforecast)
+              "chronos2", "chronos2_exog", "timesfm", "tirex"]           # modèles fondation 2025 (zero-shot)
 # Intervalles : conforme adaptatif (ACI) en production ; conforme statique et volatilité en complément
 vol_candidates = ["aci", "conformal", "ewma", "garch", "gjr_t", "har"]
+# Volatilité par réseau de neurones (backtest uniquement, comparée à HAR et GARCH)
+vol_benchmarks = ["vol_lstm"]
 aci_gamma = 0.05    # pas de l'inférence conforme adaptative, fixé a priori (non choisi sur le test)
 ensemble_seeds = 5
-chronos_model = "amazon/chronos-bolt-small"
-chronos_context = 512
 ewma_lambda = 0.94   # RiskMetrics
 refit_every_fast = 5 # ré-estimation des modèles rapides (jours)
 refit_every_np = 40  # ré-estimation de NeuralProphet en backtest (jours de bourse, ~2 mois)
+refit_every_nn = 40  # idem pour les réseaux neuralforecast (même rythme que NeuralProphet)
 
 # Hyperparamètres retenus : recherche Optuna sur la fenêtre de validation (avant le test),
 # voir artifacts/tuning/best_np.json. Le test n'a jamais servi au choix.
@@ -45,6 +48,61 @@ loss_func = "MAE"
 val_share = 0.15     # part finale du train : early stopping et calibration conforme
 seed = 68028
 exog_lags = 5
+
+# Modèles fondation en zero-shot : même contexte pour tous (aucun entraînement sur KO)
+[zeroshot]
+context = 512
+chronos = "amazon/chronos-bolt-small"
+chronos2 = "amazon/chronos-2"
+timesfm = "google/timesfm-2.5-200m-pytorch"
+tirex = "NX-AI/TiRex"
+
+# Réseaux neuralforecast : valeurs par défaut. Si use_tuned, les hyperparamètres trouvés par Optuna
+# sur la fenêtre de validation (artifacts/tuning/best_<modèle>.json) les remplacent.
+[nixtla]
+use_tuned = true
+seed = 68028
+val_share = 0.15     # part finale du train : early stopping (comme NeuralProphet)
+
+[nixtla.common]
+input_size = 20
+max_steps = 500
+learning_rate = 0.001
+hidden_size = 64
+scaler_type = "robust"
+patience = 5         # contrôles de validation sans amélioration avant arrêt
+val_check_steps = 50
+windows_batch_size = 256
+
+[nixtla.lstm]
+n_layers = 1
+
+[nixtla.patchtst]
+input_size = 40
+patch_len = 8
+n_heads = 4
+n_layers = 2
+dropout = 0.2
+
+[nixtla.tft]
+hidden_size = 32
+dropout = 0.1
+
+[nixtla.tft_exog]
+hidden_size = 32
+dropout = 0.1
+
+[nixtla.nhits]
+hidden_size = 256
+dropout = 0.0
+
+[nixtla.dlinear]
+moving_avg_window = 5
+
+[nixtla.vol_lstm]
+input_size = 44
+hidden_size = 32
+n_layers = 1
 
 # Configuration avant réglage (ablation : effet d'Optuna)
 [neuralprophet_default]

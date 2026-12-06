@@ -44,8 +44,17 @@ publiées et arrivées à échéance dans le registre.
 - **Tests** : Diebold-Mariano (correction de Harvey-Leybourne-Newbold, autocorrélation des prévisions
   chevauchantes) ; Kupiec et Christoffersen pour la VaR.
 - **Références** : naïf, marche aléatoire avec dérive, moyenne mobile.
-- **État de l'art** : Chronos-Bolt (Amazon), modèle fondation pré-entraîné sur un grand corpus de
-  séries, appliqué en zero-shot.
+- **Autres architectures entraînées sur KO** (neuralforecast) : LSTM (récurrent), N-HiTS (MLP
+  hiérarchique, descendant de N-BEATS), PatchTST et TFT (Transformers ; TFT aussi avec les sous-jacents),
+  DLinear (linéaire, garde-fou de Zeng et al., 2023). Même cible, même perte (MAE), même early stopping,
+  même rythme de ré-entraînement (40 séances) que NeuralProphet ; hyperparamètres par Optuna (10 essais)
+  sur la même fenêtre de validation.
+- **Modèles fondation en zero-shot** (aucun entraînement sur KO, contexte de 512 séances, médiane) :
+  Chronos-Bolt (2024), Chronos-2 (2025, aussi avec les sous-jacents en covariables), TimesFM 2.5 (Google),
+  TiRex (NX-AI, xLSTM). Les approches fondées sur un LLM (Time-LLM, GPT4TS) sont écartées : coûteuses,
+  et retirer le LLM ne dégrade pas leurs résultats (Tan et al., NeurIPS 2024).
+- **Volatilité** : un LSTM sur la log-variance réalisée (Garman-Klass, perte MSE, correction de biais
+  log-normale) est comparé à HAR-RV et GARCH en QLIKE.
 
 ### Le service
 Chaque soir de bourse, GitHub Actions télécharge les cours, évalue les prévisions échues, ré-entraîne

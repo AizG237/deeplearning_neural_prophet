@@ -43,10 +43,24 @@ def component_paths(data: pd.DataFrame, comp: Component, positions: Iterable[int
                     progress: bool = False, conformal: dict | None = None) -> dict[int, np.ndarray]:
     """Prévisions d'un composant à chaque origine, avec ré-estimation périodique.
     Si `conformal` est un dict et le composant est NeuralProphet, on y range la variance
-    équivalente de son intervalle conforme à chaque origine."""
+    équivalente de son intervalle conforme à chaque origine.
+    Un composant qui sait prévoir plusieurs origines d'un coup (`predict_many` : réseaux
+    neuralforecast, modèles fondation) reçoit en bloc les origines situées entre deux
+    ré-estimations ; il ne doit utiliser, pour chaque origine p, que data[:p + 1]."""
     every = refit_every or comp.refit_every
     out, last_fit = {}, None
     positions = list(positions)
+    if hasattr(comp, "predict_many") and window is None:
+        i = 0
+        while i < len(positions):
+            start = positions[i]
+            block = [p for p in positions[i:] if p - start < every]
+            comp.fit(data.iloc[: start + 1])
+            out.update(comp.predict_many(data, block, h))
+            i += len(block)
+            if progress:
+                print(f"  {comp.name}: {i}/{len(positions)}", flush=True)
+        return {p: np.asarray(out[p], float) for p in positions}
     for i, pos in enumerate(positions):
         start = 0 if window is None else max(0, pos + 1 - window)
         hist = data.iloc[start: pos + 1]
@@ -61,10 +75,48 @@ def component_paths(data: pd.DataFrame, comp: Component, positions: Iterable[int
     return out
 
 
+def _cache_key(data: pd.DataFrame, comp: Component, positions: list[int], h: int, window, every) -> str:
+    import hashlib
+    import json
+
+    blob = json.dumps({"data": pd.util.hash_pandas_object(data, index=True).sum().item(), "name": comp.name,
+                       "params": comp.params(), "pos": [positions[0], positions[-1], len(positions)], "h": h,
+                       "window": window, "every": every}, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+def cached_paths(data: pd.DataFrame, comp: Component, positions: list[int], h: int, cache=None,
+                 window: int | None = None, refit_every: int | None = None, progress: bool = False,
+                 conformal: dict | None = None) -> dict[int, np.ndarray]:
+    """`component_paths` avec cache disque (un fichier par composant) : permet de calculer les
+    composants dans des processus séparés, puis d'assembler le backtest sans rien recalculer.
+    La clé inclut les données, les paramètres, les origines et le rythme de ré-estimation."""
+    if cache is None:
+        return component_paths(data, comp, positions, h, window, refit_every, progress, conformal)
+    import pickle
+    from pathlib import Path
+
+    f = Path(cache) / f"{comp.name}-{_cache_key(data, comp, positions, h, window, refit_every)}.pkl"
+    if f.exists():
+        saved = pickle.loads(f.read_bytes())
+        if conformal is not None:
+            conformal.update(saved["conformal"])
+        if progress:
+            print(f"  {comp.name}: lu depuis le cache ({f.name})", flush=True)
+        return saved["paths"]
+    conf: dict = {}
+    paths = component_paths(data, comp, positions, h, window, refit_every, progress, conf)
+    if conformal is not None:
+        conformal.update(conf)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(pickle.dumps({"paths": paths, "conformal": conf}))
+    return paths
+
+
 def run_backtest(data: pd.DataFrame, specs: list[str], positions: Iterable[int], h: int, alpha: float,
                  cfg: dict | None = None, window: int | None = None, refit_every: dict | None = None,
                  test_start: int | None = None, test_size: int | None = None,
-                 progress: bool = False) -> pd.DataFrame:
+                 progress: bool = False, cache=None) -> pd.DataFrame:
     """Backtest de spécifications « moyenne+volatilité ». Chaque composant distinct n'est
     estimé qu'une fois, puis combiné. Renvoie une ligne par (origine, modèle, horizon)."""
     refit_every = refit_every or {}
@@ -73,9 +125,9 @@ def run_backtest(data: pd.DataFrame, specs: list[str], positions: Iterable[int],
     means = {m for m, _ in map(split_spec, specs)}
     vols = {v for _, v in map(split_spec, specs)} - {"conformal", "aci"}
     conf: dict[str, dict] = {m: {} for m in means}
-    mean_paths = {m: component_paths(data, build_mean(m, cfg), positions, h, window, refit_every.get(m), progress,
-                                     conformal=conf[m]) for m in sorted(means)}
-    vol_paths = {v: component_paths(data, build_vol(v, cfg), positions, h, window, refit_every.get(v), progress)
+    mean_paths = {m: cached_paths(data, build_mean(m, cfg), positions, h, cache, window, refit_every.get(m),
+                                  progress, conformal=conf[m]) for m in sorted(means)}
+    vol_paths = {v: cached_paths(data, build_vol(v, cfg), positions, h, cache, window, refit_every.get(v), progress)
                  for v in sorted(vols)}
     r = data["r"].to_numpy()
     z = stats.norm.ppf(1 - alpha / 2)

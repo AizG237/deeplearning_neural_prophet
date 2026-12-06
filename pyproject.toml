@@ -26,6 +26,13 @@ train = [
     "chronos-forecasting>=1.5",
     "transformers>=4.48,<5",  # transformers 5 exige torch >= 2.6 (incompatible avec NeuralProphet 0.9)
 ]
+# Étude comparative (backtest uniquement) : architectures neuronales et modèles fondation récents.
+# Versions bornées par le torch 2.5.1 figé (NeuralProphet 0.9).
+bench = [
+    "neuralforecast>=3.0,<3.2",  # 3.2+ exige torch >= 2.6 puis 2.9
+    "timesfm[torch]>=2.0",
+    "tirex-ts>=1.2",
+]
 app = [
     "streamlit>=1.50",
     "plotly>=5.24",

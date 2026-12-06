@@ -26,7 +26,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 350
     env:
       MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
       MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
@@ -39,7 +39,10 @@ jobs:
           python-version: "3.11"
           enable-cache: true
       - name: Installer (torch CPU)
-        run: uv sync --frozen --extra train
+        run: |
+          # neuralforecast / TimesFM / TiRex : seulement pour le backtest (étude comparative)
+          if [ "${{ github.event.inputs.task }}" = "backtest" ]; then uv sync --frozen --extra train --extra bench;
+          else uv sync --frozen --extra train; fi
       - name: Lancer la tâche
         run: |
           TASK="${{ github.event.inputs.task || 'daily' }}"

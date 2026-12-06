@@ -7,11 +7,12 @@ Analyse du cours de l'action Coca-Cola (KO, 2015-2026) et prévision à 1-5 séa
   **ensemble de graines**, sous-jacents en régresseurs retardés ;
 - incertitude par **prédiction conforme adaptative** (ACI) ;
 - évaluation par **backtest glissant** sur 596 séances jamais utilisées pour un choix, contre des
-  références (naïf, dérive) et un **modèle fondation** (Chronos-Bolt, zero-shot), avec tests de
-  Diebold-Mariano et **étude d'ablation** de chaque choix de conception ;
+  références (naïf, dérive), **cinq autres architectures entraînées sur KO** (LSTM, N-HiTS, PatchTST,
+  TFT, DLinear, via neuralforecast) et **cinq modèles fondation** en zero-shot (Chronos-Bolt, Chronos-2,
+  TimesFM 2.5, TiRex), avec tests de Diebold-Mariano et **étude d'ablation** de chaque choix de conception ;
 - explicabilité : courbes d'apprentissage, saillance des retards, importance des sous-jacents.
 
-Compléments : modèles de volatilité (EWMA, GARCH, GJR-t, HAR), suivi **MLflow (DagsHub)**, boucle de
+Compléments : modèles de volatilité (EWMA, GARCH, GJR-t, HAR, **LSTM sur la volatilité réalisée**), suivi **MLflow (DagsHub)**, boucle de
 réentraînement champion / challenger (GitHub Actions) et simulation des politiques de réentraînement.
 
 - Travail initial : [notebooks/00_version_initiale_fono.ipynb](notebooks/00_version_initiale_fono.ipynb) (PR #1), revu dans [REVIEW.md](REVIEW.md)
@@ -112,21 +113,22 @@ src/ko_forecast/
   data.py                  téléchargement Yahoo, instantané, table de modélisation
   eda.py                   analyse exploratoire du cours
   models/neural.py         NeuralProphet (rendements, niveau, sous-jacents, ensemble), conforme, ACI
-  models/foundation.py     Chronos-Bolt (zero-shot)
+  models/nixtla.py         LSTM, N-HiTS, PatchTST, TFT, DLinear (neuralforecast) ; LSTM de volatilité
+  models/foundation.py     Chronos-Bolt, Chronos-2, TimesFM 2.5, TiRex (zero-shot, prévision par lots)
   models/baselines.py      naïf, dérive, moyenne mobile
   models/volatility.py     EWMA, GARCH, GJR-t, HAR (compléments)
   evaluation.py            backtest glissant, métriques, Diebold-Mariano, Kupiec, Christoffersen, ACI
-  experiments.py           Optuna, sensibilité à la graine
+  experiments.py           Optuna (NeuralProphet et réseaux neuralforecast), sensibilité à la graine
   np_analysis.py           courbes d'apprentissage, saillance, importance des sous-jacents
   gate.py, ledger.py, monitoring.py, pipeline.py, replay.py, tracking.py   production et MLflow
 app/streamlit_app.py       application
-tests/                     20 tests (pas de fuite temporelle, métriques, NeuralProphet, conforme, ACI)
+tests/                     tests (pas de fuite temporelle, métriques, NeuralProphet, neuralforecast, conforme, ACI)
 ```
 
 ## Installation et commandes
 
 ```bash
-uv sync --all-extras          # Python 3.11, torch 2.5.1 CPU, NeuralProphet 0.9, Chronos, MLflow 2.x
+uv sync --all-extras          # Python 3.11, torch 2.5.1 CPU, NeuralProphet 0.9, neuralforecast 3.1, Chronos, TimesFM, TiRex, MLflow 2.x
 cp .env.example .env          # token DagsHub (sinon MLflow local : mlflow.db)
 uv run pytest -q
 ```
@@ -137,7 +139,9 @@ uv run pytest -q
 | `uv run ko eda` | analyse exploratoire | secondes |
 | `uv run ko tune --trials 15` | Optuna sur NeuralProphet (validation) | ~35 min |
 | `uv run ko seeds --n 5` | sensibilité à la graine | ~10 min |
-| `uv run ko backtest` | étude principale (ablation, Chronos, intervalles) | ~2 h |
+| `uv run ko tune --model nhits --trials 10` | Optuna sur un réseau neuralforecast (lstm, nhits, patchtst, tft, tft_exog, dlinear, vol_lstm) | 10-80 min |
+| `uv run ko backtest` | étude principale (ablation, architectures, modèles fondation, intervalles) | 3-5 h |
+| `uv run ko backtest --only patchtst,tft` | calcule ces composants dans le cache (`artifacts/tmp/paths`), pour répartir le calcul sur plusieurs processus ; `ko backtest` assemble ensuite | |
 | `uv run ko backtest --from-records` | recalcule les tables sans réentraîner | secondes |
 | `uv run ko analyze` | analyse du modèle servi | ~3 min |
 | `uv run ko daily` | boucle quotidienne (données, évaluation, réentraînement, prévision) | 5-25 min |

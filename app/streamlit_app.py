@@ -25,9 +25,21 @@ NP_LABELS = {"np": "NeuralProphet (réglé)", "np_exog": "NeuralProphet + sous-j
              "np_ens": "NeuralProphet (ensemble de 5 graines)", "np_default": "NeuralProphet (non réglé)",
              "np_level": "NeuralProphet sur le cours en niveau (notebook initial)",
              "chronos": "Chronos-Bolt (modèle fondation, zero-shot)", "naive": "Naïf (demain = aujourd'hui)",
-             "drift": "Marche aléatoire avec dérive", "ma20": "Moyenne mobile 20 jours"}
+             "drift": "Marche aléatoire avec dérive", "ma20": "Moyenne mobile 20 jours",
+             "lstm": "LSTM", "nhits": "N-HiTS", "patchtst": "PatchTST", "tft": "TFT (Temporal Fusion Transformer)",
+             "tft_exog": "TFT + sous-jacents", "dlinear": "DLinear",
+             "chronos2": "Chronos-2 (zero-shot)", "chronos2_exog": "Chronos-2 + sous-jacents (zero-shot)",
+             "timesfm": "TimesFM 2.5 (zero-shot)", "tirex": "TiRex (xLSTM, zero-shot)"}
+# Famille d'architecture de chaque modèle de moyenne (comparaison « toutes architectures »)
+FAMILY = {"naive": "Référence", "drift": "Référence", "ma20": "Référence",
+          "np": "AR-Net (NeuralProphet)", "np_exog": "AR-Net (NeuralProphet)", "np_ens": "AR-Net (NeuralProphet)",
+          "np_default": "AR-Net (NeuralProphet)", "np_level": "AR-Net (NeuralProphet)",
+          "nhits": "MLP", "dlinear": "Linéaire", "lstm": "Récurrent (RNN)",
+          "patchtst": "Transformer", "tft": "Transformer", "tft_exog": "Transformer",
+          "chronos": "Fondation (zero-shot)", "chronos2": "Fondation (zero-shot)",
+          "chronos2_exog": "Fondation (zero-shot)", "timesfm": "Fondation (zero-shot)", "tirex": "Fondation (zero-shot)"}
 VOL_LABELS = {"aci": "conforme adaptatif (ACI)", "conformal": "conforme", "ewma": "EWMA", "garch": "GARCH(1,1)",
-              "gjr_t": "GJR-GARCH-t", "har": "HAR-RV"}
+              "gjr_t": "GJR-GARCH-t", "har": "HAR-RV", "vol_lstm": "LSTM sur la volatilité réalisée"}
 
 st.set_page_config(page_title="KO : prévision par NeuralProphet", page_icon="📈", layout="wide")
 
@@ -94,7 +106,8 @@ data_meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
 # --------------------------------------------------------------------------- en-tête
 st.title("Coca-Cola (KO) : analyse du cours et prévision par NeuralProphet")
 st.caption("Réseau AR-Net (NeuralProphet) sur les log-rendements, réglé par Optuna, intervalles par prédiction "
-           "conforme, évalué par backtest glissant contre des références et un modèle fondation (Chronos). "
+           "conforme, évalué par backtest glissant contre des références, d'autres architectures neuronales "
+           "(LSTM, N-HiTS, PatchTST, TFT, DLinear) et des modèles fondation (Chronos, TimesFM, TiRex). "
            "Projet pédagogique : aucune recommandation d'investissement.")
 
 with st.sidebar:
@@ -336,6 +349,7 @@ with tabs[3]:
             pm = dm[dm["loss"] == "ae"].assign(mean=lambda d: d["a"].str.split("+").str[0])[["mean", "p_a_better"]]
             tab = tab.merge(pm, on="mean", how="left")
         tab.insert(0, "Modèle", tab["mean"].map(label))
+        tab.insert(1, "Famille", tab["mean"].map(FAMILY).fillna(""))
         tab = tab.drop(columns="mean").sort_values("MASE").rename(columns={
             "DirAcc": "Exactitude directionnelle", "p_a_better": "p (DM, meilleur que le naïf)"})
         st.subheader("Prévision du rendement cumulé à 1-5 séances")
@@ -345,7 +359,8 @@ with tabs[3]:
 
         per_h = summ[(summ["h"] != "all") & (summ["vol"] == "ewma")].copy()
         per_h["h"] = per_h["h"].astype(int)
-        order = ["naive", "np", "np_ens", "np_exog", "chronos", "np_default", "drift", "np_level"]
+        order = ["naive", "np", "np_ens", "np_exog", "chronos", "np_default", "drift", "np_level", "lstm", "nhits",
+                 "patchtst", "tft", "tft_exog", "dlinear", "chronos2", "chronos2_exog", "timesfm", "tirex", "ma20"]
         shown = st.multiselect("Modèles affichés", [m for m in order if m in set(per_h["mean"])],
                                default=[m for m in ["naive", "np", "np_ens", "np_exog", "chronos"] if m in set(per_h["mean"])],
                                format_func=label)
@@ -356,6 +371,25 @@ with tabs[3]:
                                      line=dict(color=C[order.index(m) % len(C)], width=2), marker=dict(size=8)))
         fig.update_xaxes(dtick=1, title="horizon (séances)")
         show(layout(fig, "MASE par horizon (1 = naïf)", "MASE"))
+
+        fam = tab.dropna(subset=["Famille"])
+        fam = fam[fam["Famille"] != ""]
+        if fam["Famille"].nunique() > 3:
+            st.subheader("Toutes architectures confondues")
+            best = (fam.sort_values("MASE").groupby("Famille", as_index=False).first()
+                    [["Famille", "Modèle", "MASE", "p (DM, meilleur que le naïf)"]].sort_values("MASE"))
+            fig = go.Figure(go.Bar(x=best["MASE"] - 1, y=best["Famille"] + " : " + best["Modèle"], orientation="h",
+                                   base=1, marker_color=[C[2] if f == "Référence" else C[1] for f in best["Famille"]],
+                                   hovertemplate="%{y}<br>MASE %{x:.4f}<extra></extra>"))
+            fig.add_vline(x=1, line=dict(color="gray", dash="dot"))
+            fig.update_yaxes(autorange="reversed")
+            show(layout(fig, "Meilleur modèle de chaque famille : MASE (1 = naïf, plus bas = mieux)", "", 380,
+                        hover="closest"))
+            table(best.style.format(precision=4))
+            st.caption("Même protocole pour tous : fenêtre de validation commune pour le réglage (Optuna), puis "
+                       "backtest glissant sur les mêmes séances. Si aucune architecture (MLP, réseau récurrent, "
+                       "Transformer, modèle fondation) ne bat significativement le naïf, la conclusion ne tient pas "
+                       "à NeuralProphet : elle tient au caractère quasi imprévisible du rendement moyen.")
 
         abl = read_csv("backtest/ablation.csv")
         if abl is not None:
@@ -415,14 +449,21 @@ with tabs[4]:
 # =========================================================================== 6. volatilité
 with tabs[5]:
     st.caption("Complément : la moyenne d'un rendement est peu prévisible, sa variance l'est. Modèles de volatilité "
-               "classiques et simulation de la boucle de réentraînement sur 2019-2026.")
+               "classiques, un LSTM sur la volatilité réalisée, et simulation de la boucle de réentraînement sur 2019-2026.")
     summ = read_csv("backtest/summary.csv")
     var = read_csv("backtest/var.csv")
     if summ is not None:
         v = summ[(summ["h"] == "all") & summ["model"].str.startswith("naive+")][["model", "QLIKE", "Coverage", "IntervalScore"]]
         if var is not None:
             v = v.merge(var[["model", "hit_rate", "kupiec_p", "christoffersen_p"]], on="model", how="left")
-        table(v.sort_values("QLIKE").round(4))
+        v.insert(0, "Modèle", v["model"].str.split("+").str[1].map(lambda x: VOL_LABELS.get(x, x)))
+        table(v.drop(columns="model").sort_values("QLIKE").round(4))
+        abl = read_csv("backtest/ablation.csv")
+        if abl is not None and abl["loss"].eq("qlike").any():
+            st.write("**Le réseau bat-il les modèles économétriques ?** (Diebold-Mariano sur la QLIKE)")
+            q = abl[abl["loss"] == "qlike"][["comparaison", "mean_diff", "stat", "p_a_better", "p_two_sided"]]
+            table(q.rename(columns={"mean_diff": "écart de QLIKE", "stat": "statistique DM",
+                                    "p_a_better": "p (le LSTM est meilleur)", "p_two_sided": "p bilatérale"}).round(4))
     monthly = read_csv("replay/monthly.csv")
     tests = read_csv("replay/tests.csv")
     if monthly is not None:

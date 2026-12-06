@@ -14,5 +14,5 @@ jobs:
         with:
           python-version: "3.11"
           enable-cache: true
-      - run: uv sync --frozen --extra train --extra dev
+      - run: uv sync --frozen --extra train --extra bench --extra dev
       - run: uv run pytest -q

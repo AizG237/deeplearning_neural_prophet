@@ -1,8 +1,11 @@
 """Fabrique de modèles : une spécification « moyenne+volatilité » (ex. ``np+conformal``) donne un Forecaster.
 
-Moyenne   : np, np_exog, np_ens, np_level, np_default (NeuralProphet) ; chronos (modèle fondation) ;
+Moyenne   : np, np_exog, np_ens, np_level, np_default (NeuralProphet) ;
+            lstm, nhits, patchtst, tft, tft_exog, dlinear (neuralforecast, entraînés sur KO) ;
+            chronos, chronos2, chronos2_exog, timesfm, tirex (modèles fondation, zero-shot) ;
             naive, drift, ma20 (références).
-Volatilité: aci (conforme adaptatif), conformal (conforme statique) ; ewma, garch, gjr_t, har (compléments).
+Volatilité: aci (conforme adaptatif), conformal (conforme statique) ; ewma, garch, gjr_t, har ;
+            vol_lstm (LSTM sur la volatilité réalisée).
 """
 from __future__ import annotations
 
@@ -16,6 +19,8 @@ __all__ = ["Forecast", "Forecaster", "build", "build_mean", "build_vol", "split_
            "valid_spec"]
 
 NEURAL = ("np", "np_exog", "np_ens", "np_level", "np_default")
+NIXTLA = ("lstm", "nhits", "patchtst", "tft", "tft_exog", "dlinear")
+ZERO_SHOT = ("chronos", "chronos2", "chronos2_exog", "timesfm", "tirex")
 
 
 def is_neural(name: str) -> bool:
@@ -50,10 +55,23 @@ def build_mean(name: str, cfg: dict | None = None, **overrides) -> Component:
             "np_level": dict(section="neuralprophet_initial", target="level"),
         }
         return NeuralProphetMean(cfg, h, name=name, **kinds[name], **overrides)
-    if name == "chronos":
-        from .foundation import ChronosMean
+    if name in NIXTLA:
+        from .nixtla import NixtlaMean
 
-        return ChronosMean(cfg["models"]["chronos_model"], int(cfg["models"]["chronos_context"]))
+        exog = [f"r_{clean_symbol(s)}" for s in cfg["data"]["exog"]] if name == "tft_exog" else None
+        return NixtlaMean(cfg, h, name, exog=exog, **overrides)
+    if name in ZERO_SHOT:
+        from . import foundation as F
+
+        z = cfg["zeroshot"]
+        ctx = int(z["context"])
+        if name == "timesfm":
+            return F.TimesFMMean(z["timesfm"], ctx)
+        if name == "tirex":
+            return F.TiRexMean(z["tirex"], ctx)
+        exog = [f"r_{clean_symbol(s)}" for s in cfg["data"]["exog"]] if name == "chronos2_exog" else None
+        model_id = z["chronos"] if name == "chronos" else z["chronos2"]
+        return F.ChronosMean(model_id, ctx, name=name, exog=exog)
     comp = {"naive": Naive, "drift": Drift}.get(name)
     comp = comp() if comp else MovingAverage(int(name[2:])) if name.startswith("ma") else None
     if comp is None:
@@ -74,6 +92,10 @@ def build_vol(name: str, cfg: dict | None = None) -> Component:
         comp = ArchVol(name)
     elif name == "har":
         comp = HAR()
+    elif name == "vol_lstm":
+        from .nixtla import LSTMVol
+
+        return LSTMVol(cfg, int(cfg["forecast"]["horizon"]))
     else:
         raise ValueError(f"Modèle de volatilité inconnu : {name}")
     comp.refit_every = int(cfg["models"]["refit_every_fast"])

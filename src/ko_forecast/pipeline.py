@@ -23,6 +23,11 @@ from .models import Forecaster, build_mean, build_vol, is_neural, valid_spec
 CHAMPION = ARTIFACTS / "champion.json"
 HISTORY = ARTIFACTS / "retrain_history.csv"
 BACKTEST_DIR = ARTIFACTS / "backtest"
+PATHS_CACHE = ARTIFACTS / "tmp" / "paths"  # prévisions par composant (non versionné)
+
+
+ARCH_LABELS = {"lstm": "LSTM", "nhits": "N-HiTS", "patchtst": "PatchTST", "tft": "TFT", "dlinear": "DLinear",
+               "chronos2": "Chronos-2", "timesfm": "TimesFM 2.5", "tirex": "TiRex"}
 
 
 # --------------------------------------------------------------------------- état du champion
@@ -195,21 +200,35 @@ def daily(cfg: dict | None = None, retrain_weekday: int = 4, skip_download: bool
 # --------------------------------------------------------------------------- expérience de backtest
 def backtest(cfg: dict | None = None, means: list[str] | None = None, vols: list[str] | None = None,
              n_folds: int | None = None, test_size: int | None = None, log: bool = True,
-             progress: bool = True) -> dict[str, pd.DataFrame]:
+             progress: bool = True, only: list[str] | None = None) -> dict[str, pd.DataFrame] | None:
     """Étude principale : backtest glissant sur les dernières fenêtres de test (jamais utilisées pour
-    choisir les hyperparamètres). Moyennes : variantes de NeuralProphet (ablation), références et
-    benchmark Chronos ; intervalles : conforme et modèles de volatilité."""
+    choisir les hyperparamètres). Moyennes : variantes de NeuralProphet (ablation), références,
+    architectures neuralforecast et modèles fondation ; intervalles : conforme et modèles de volatilité.
+
+    Les prévisions de chaque composant sont mises en cache (artifacts/tmp/paths). `only` calcule
+    seulement les composants nommés (pour répartir le calcul entre plusieurs processus) ; un appel
+    sans `only` assemble ensuite le backtest complet à partir du cache."""
     cfg = cfg or load_config()
     data = build_dataset(cfg=cfg)
     b, h, alpha = cfg["backtest"], int(cfg["forecast"]["horizon"]), float(cfg["forecast"]["alpha"])
     mc = cfg["models"]
     means = means or [*mc["references"], *mc["mean_candidates"], *mc["benchmarks"]]
-    vols = vols or mc["vol_candidates"]
+    vols = vols or [*mc["vol_candidates"], *mc.get("vol_benchmarks", [])]
     n_folds, test_size = n_folds or b["n_folds"], test_size or b["test_size"]
     pos = holdout_origins(len(data), n_folds, test_size, h, step=1)
+    if only:
+        from .evaluation import cached_paths
+
+        for name in only:
+            comp = build_vol(name, cfg) if name in vols and name not in means else build_mean(name, cfg)
+            if name in ("conformal", "aci"):
+                continue
+            cached_paths(data, comp, list(map(int, pos)), h, PATHS_CACHE, progress=progress,
+                         conformal={} if is_neural(name) else None)
+        return None
     specs = [f"{m}+{v}" for m in means for v in vols if valid_spec(f"{m}+{v}")]
     rec = run_backtest(data, specs, pos, h, alpha, cfg, test_start=int(pos[0]), test_size=test_size,
-                       progress=progress)
+                       progress=progress, cache=PATHS_CACHE)
     return finalize_backtest(rec, cfg, means, vols, data, n_folds, test_size, log)
 
 
@@ -244,15 +263,27 @@ def finalize_backtest(rec: pd.DataFrame, cfg: dict, means: list[str], vols: list
                       [compare(rec, spec_for("vol", v, base), spec_for("vol", "ewma", base), "qlike", h, 1)
                        for base in ("np", "naive") if base in means
                        for v in vols if v != "ewma" and valid_spec(spec_for("vol", v, base))])
-    # Ablation : chaque choix de conception de NeuralProphet contre l'alternative
-    pairs = [("np", "np_level", "rendements vs cours en niveau (approche du notebook initial)"),
-             ("np", "np_default", "hyperparamètres Optuna vs configuration initiale"),
-             ("np_exog", "np", "avec vs sans sous-jacents (PEP, XLP, S&P 500, VIX)"),
-             ("np_ens", "np", "ensemble de graines vs graine unique"),
-             ("np", "chronos", "NeuralProphet entraîné vs modèle fondation Chronos (zero-shot)"),
-             ("np", "drift", "NeuralProphet vs marche aléatoire avec dérive")]
-    ablation = pd.DataFrame([{"comparaison": label, **compare(rec, spec_for("mean", a), spec_for("mean", b), "ae", h, 1)}
-                             for a, b, label in pairs if a in means and b in means])
+    # Ablation : chaque choix de conception contre l'alternative ; architectures contre NeuralProphet
+    pairs = [("np", "np_level", "rendements vs cours en niveau (approche du notebook initial)", "ae"),
+             ("np", "np_default", "hyperparamètres Optuna vs configuration initiale", "ae"),
+             ("np_exog", "np", "avec vs sans sous-jacents (PEP, XLP, S&P 500, VIX)", "ae"),
+             ("np_ens", "np", "ensemble de graines vs graine unique", "ae"),
+             ("np", "chronos", "NeuralProphet entraîné vs modèle fondation Chronos (zero-shot)", "ae"),
+             ("np", "drift", "NeuralProphet vs marche aléatoire avec dérive", "ae"),
+             ("tft_exog", "tft", "TFT : avec vs sans sous-jacents", "ae"),
+             ("chronos2_exog", "chronos2", "Chronos-2 : avec vs sans sous-jacents (zero-shot)", "ae"),
+             ("chronos2", "chronos", "Chronos-2 vs Chronos-Bolt (génération 2025 vs 2024)", "ae"),
+             *[("np", m, f"NeuralProphet vs {ARCH_LABELS[m]}", "ae") for m in ARCH_LABELS],
+             ("vol_lstm", "har", "volatilité : LSTM vs HAR-RV", "qlike"),
+             ("vol_lstm", "garch", "volatilité : LSTM vs GARCH(1,1)", "qlike"),
+             ("vol_lstm", "gjr_t", "volatilité : LSTM vs GJR-GARCH-t", "qlike")]
+    rows = []
+    for a, b, label, loss in pairs:
+        kind = "vol" if loss == "qlike" else "mean"
+        pool = vols if kind == "vol" else means
+        if a in pool and b in pool:
+            rows.append({"comparaison": label, **compare(rec, spec_for(kind, a), spec_for(kind, b), loss, h, 1)})
+    ablation = pd.DataFrame(rows)
     out = {"summary": summary, "by_fold": by_fold, "var": var, "dm": dm, "ablation": ablation}
     BACKTEST_DIR.mkdir(parents=True, exist_ok=True)
     for k, df in out.items():
