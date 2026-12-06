@@ -2,10 +2,10 @@
   "mean": "np",
   "vol": "aci",
   "cutoff": "2026-12-04",
-  "version": "3",
-  "registry": "local",
+  "version": "1",
+  "registry": "dagshub",
   "since": "2026-12-06T19:29:00+00:00",
-  "updated_at": "2026-12-06T19:29:00+00:00",
+  "updated_at": "2026-12-06T21:04:30+00:00",
   "eval_source": "backtest",
   "mean_reason": "aucun challenger significativement meilleur : statu quo",
   "vol_reason": "aucun challenger significativement meilleur : statu quo"
