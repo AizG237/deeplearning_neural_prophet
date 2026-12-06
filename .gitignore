@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Projet ko-forecast ---
+mlflow.db
+mlruns/
+mlartifacts/
+lightning_logs/
+data/snapshots/
+artifacts/tmp/
+artifacts/**/records*.parquet

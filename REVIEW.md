@@ -68,4 +68,4 @@ Les points chiffrés sur la baseline sont des estimations : le notebook n'a pas 
 
 ## 7. Notebook de correction
 
-`notebooks/ko_neuralprophet_backtest.ipynb` applique les recommandations 1 à 4 et 8 : baselines, log-rendements, 5 horizons, backtest glissant, MASE, Diebold-Mariano, exactitude directionnelle, intervalles 90 %. **Il n'a pas été exécuté** : à lancer et à relire avant d'en tirer des conclusions.
+Ces recommandations sont mises en œuvre et exécutées dans le package `src/ko_forecast` (voir README.md) : baselines, log-rendements, 5 horizons, backtest glissant, MASE, Diebold-Mariano, exactitude directionnelle, intervalles 90 %, volatilité (EWMA, GARCH, GJR-t, HAR), MLflow et réentraînement automatique. Le premier notebook de correction (`ko_neuralprophet_backtest.ipynb`) a été retiré : il lisait mal les prévisions multi-horizons de NeuralProphet.

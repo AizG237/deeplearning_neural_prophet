@@ -1,0 +1,7 @@
+# Dépendances de l'application Streamlit uniquement (Streamlit Community Cloud).
+# Pas de torch ni de NeuralProphet : l'application lit les résultats produits par le pipeline.
+streamlit>=1.50,<2
+pandas>=2.1,<2.3
+numpy>=1.26,<2
+plotly>=5.24,<7
+

@@ -1,0 +1,56 @@
+# Configuration unique du projet : toute valeur utilisée par le code vient d'ici.
+
+[data]
+ticker = "KO"
+exog = ["PEP", "XLP", "^GSPC", "^VIX"]   # sous-jacents / marché (régresseurs retardés)
+start = "2015-01-01"
+
+[forecast]
+horizon = 5          # jours de bourse
+alpha = 0.10         # intervalles à 90 % ; borne basse h=1 = VaR 95 %
+
+[backtest]
+n_folds = 5          # fenêtres de test successives
+test_size = 120      # jours de bourse par fenêtre
+step = 5             # espacement des origines (jours) pour les modèles lourds
+step_fast = 1        # espacement pour les modèles rapides (baselines, volatilité)
+
+[models]
+mean_candidates = ["naive", "drift", "ma20", "np", "np_exog"]
+vol_candidates = ["ewma", "garch", "gjr_t", "har"]
+ewma_lambda = 0.94   # RiskMetrics
+refit_every_fast = 5 # ré-estimation des modèles rapides (jours)
+refit_every_np = 20  # ré-estimation de NeuralProphet (jours) en backtest
+
+[neuralprophet]
+n_lags = 30
+ar_layers = [32, 16]
+epochs = 60
+batch_size = 64
+learning_rate = 0.003
+loss_func = "MAE"
+val_share = 0.15     # part finale du train utilisée pour l'early stopping
+seed = 68028
+exog_lags = 5
+
+[promotion]
+eval_weeks = 26      # fenêtre récente sur laquelle champion et challengers sont comparés
+dm_alpha = 0.05      # seuil du test de Diebold-Mariano (unilatéral)
+kupiec_alpha = 0.05  # couverture de la VaR acceptée si p >= seuil
+min_live_origins = 60  # en dessous, la comparaison utilise un backtest récent plutôt que le registre live
+initial_mean = "naive"
+initial_vol = "ewma"
+
+[monitoring]
+windows = [20, 60]   # fenêtres glissantes (origines)
+drift_ref_days = 750 # référence ~3 ans pour le test de dérive
+drift_recent_days = 60
+drift_alpha = 0.01
+
+[replay]
+start = "2019-01-02"
+rolling_window = 756 # ~3 ans pour la politique « fenêtre glissante »
+
+[mlflow]
+experiment_prefix = "ko"
+registered_model = "ko-forecaster"
