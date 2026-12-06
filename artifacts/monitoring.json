@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-12-06T13:55:04+00:00",
+  "last_data": "2026-12-04",
+  "drift": {
+    "ks_stat": 0.11533333333333333,
+    "ks_p": 0.4206022145203929,
+    "vol_ratio": 1.089563918064927,
+    "drift": false
+  },
+  "alerts": [],
+  "retrain_now": false,
+  "performance": []
+}

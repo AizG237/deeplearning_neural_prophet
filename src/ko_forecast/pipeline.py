@@ -56,12 +56,14 @@ def predict(cfg: dict | None = None, data: pd.DataFrame | None = None) -> int:
     champ = champion_spec(state)
     m_cands, v_cands = cfg["models"]["mean_candidates"], cfg["models"]["vol_candidates"]
 
+    # mêmes spécifications que celles comparées par le contrôle de promotion (gate.spec_for),
+    # pour que le réentraînement puisse s'appuyer sur les prévisions live
     roles = {champ: "champion"}
     roles.setdefault(f"naive+{state['vol']}", "baseline")
     for m in m_cands:
-        roles.setdefault(f"{m}+{state['vol']}", "challenger")
+        roles.setdefault(spec_for("mean", m), "challenger")
     for v in v_cands:
-        roles.setdefault(f"{state['mean']}+{v}", "challenger")
+        roles.setdefault(spec_for("vol", v), "challenger")
 
     means = {m: build_mean(m, cfg).fit(train) for m in {s.split("+")[0] for s in roles}}
     vols = {v: build_vol(v, cfg).fit(train) for v in {s.split("+")[1] for s in roles}}

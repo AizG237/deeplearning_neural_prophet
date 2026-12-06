@@ -12,7 +12,62 @@ rigoureux (backtest glissant, baselines, tests statistiques), un suivi des expé
 
 ## Résultats principaux
 
-<!-- RESULTATS -->
+### 1. NeuralProphet ne bat pas le naïf sur la moyenne
+
+Backtest glissant du 2024-07-17 au 2026-12-04 (596 origines, 5 fenêtres de 120 séances, aucune donnée future).
+
+**Moyenne** (MASE < 1 : meilleur que le naïf ; p = DM unilatéral contre le naïf)
+
+| Modèle | MASE (moy. 5 horizons) | MASE h=1 | Exactitude directionnelle | p (DM) |
+|---|---|---|---|---|
+| drift | 0.997 | 1.000 | 0.53 | 0.273 |
+| naive | 1.000 | 1.000 | n/d | - |
+| np_exog | 1.016 | 1.011 | 0.52 | 0.882 |
+| np | 1.059 | 1.026 | 0.52 | 0.988 |
+| ma20 | 1.768 | 2.604 | 0.50 | 1.000 |
+
+**Volatilité** (QLIKE : plus bas = mieux ; couverture visée 90 % ; VaR 95 % : dépassements visés 5 %)
+
+| Modèle | QLIKE | Couverture 90 % | Dépassements VaR | Kupiec p | Christoffersen p | p (DM vs EWMA) |
+|---|---|---|---|---|---|---|
+| garch | -7.081 | 90.4% | 4.4% | 0.466 | 0.123 | 0.050 |
+| gjr_t | -7.074 | 89.5% | 4.7% | 0.733 | 0.096 | 0.212 |
+| ewma | -7.062 | 89.7% | 4.5% | 0.593 | 0.109 | - |
+| har | -7.059 | 91.1% | 3.2% | 0.030 | 0.632 | 0.532 |
+
+
+Lecture :
+- **Aucun modèle de moyenne ne bat « demain = aujourd'hui »** de façon significative. NeuralProphet
+  sur rendements fait un peu moins bien que le naïf (MASE 1,059) ; les sous-jacents (PEP, XLP,
+  S&P 500, VIX) réduisent l'écart (1,016) sans le combler. L'exactitude directionnelle reste
+  proche de 50 %. C'est le résultat attendu pour une action très liquide, et il invalide la
+  conclusion « modèle validé, déployable » du notebook initial.
+- **La volatilité, elle, se prévoit.** Les intervalles à 90 % sont bien calibrés (89-91 %) et la VaR
+  passe les tests de Kupiec et de Christoffersen pour EWMA, GARCH et GJR-t. GARCH(1,1) a la meilleure
+  QLIKE, à la limite de la significativité contre l'EWMA (p = 0,050). HAR est trop prudent
+  (3,2 % de dépassements, Kupiec p = 0,03).
+
+### 2. Réentraîner aide, mais pas à n'importe quelle fréquence (simulation 2019-2026)
+
+La boucle a été rejouée séance par séance sur 1 988 origines (`ko replay`, résultats dans
+`artifacts/replay/`) :
+
+| Constat (volatilité, perte QLIKE) | Test de Diebold-Mariano |
+|---|---|
+| GJR-t réentraîné chaque semaine bat GJR-t jamais réentraîné | p = 0,022 |
+| Réentraînement hebdomadaire contre mensuel : aucune différence | p = 0,31 |
+| Fenêtre croissante contre fenêtre glissante de 3 ans : la croissante fait mieux (non significatif) | p = 0,09 |
+| La sélection automatique champion / challenger bat l'EWMA seule | p = 0,009 |
+| La sélection automatique bat le GJR-t jamais réentraîné | p = 0,041 |
+
+Un modèle jamais réentraîné voit sa VaR se dégrader (5,9 % de dépassements au lieu de 5 %, couverture
+87 % au lieu de 90 %). Pour la moyenne, la dérive bat le naïf de façon tout juste significative
+(p = 0,04) mais négligeable (MASE 0,996) ; la sélection automatique ne fait pas mieux que le naïf.
+
+**Réponse à « le modèle s'améliore-t-il avec le temps ? »** : réentraîner régulièrement maintient la
+qualité des prévisions de volatilité et des intervalles ; un réentraînement mensuel suffit ; aucun
+réentraînement ne rend la moyenne prévisible.
+
 
 ## Architecture
 
