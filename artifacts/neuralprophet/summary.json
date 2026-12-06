@@ -1,0 +1,27 @@
+{
+  "model": "np",
+  "conformal_halfwidth": [
+    0.018594491064124696,
+    0.025971616455335855,
+    0.03119803942738386,
+    0.037956187335518976,
+    0.04123074762425283
+  ],
+  "params": {
+    "n_lags": 20,
+    "epochs": 60,
+    "batch_size": 64,
+    "learning_rate": 0.02856,
+    "loss_func": "MAE",
+    "seed": 68028,
+    "ar_layers": "[16]",
+    "target": "returns",
+    "n_seeds": 1,
+    "ar_reg": 0.0026,
+    "epochs_run": 47,
+    "MAE_val": 0.008753197267651558,
+    "RMSE_val": 0.011530563235282898,
+    "Loss_val": 0.7755140066146851,
+    "conformal_n": 446
+  }
+}

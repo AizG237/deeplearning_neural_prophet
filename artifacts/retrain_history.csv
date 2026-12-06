@@ -1,2 +1,2 @@
 date,cutoff,trigger,eval_source,previous,champion,changed,mean_reason,vol_reason,champion_MASE,champion_QLIKE,mlflow_version,registry
-2026-12-06T14:02:13+00:00,2026-12-04,initialisation,backtest,naive+ewma,naive+ewma,False,aucun challenger significativement meilleur : statu quo,aucun challenger significativement meilleur : statu quo,1.0,-6.691799281366063,1,local
+2026-12-06T19:29:00+00:00,2026-12-04,initialisation,backtest,np+aci,np+aci,False,aucun challenger significativement meilleur : statu quo,aucun challenger significativement meilleur : statu quo,0.9847056172688554,-6.6508490076663795,3,local

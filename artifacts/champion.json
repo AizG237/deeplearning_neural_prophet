@@ -1,11 +1,11 @@
 {
-  "mean": "naive",
-  "vol": "ewma",
+  "mean": "np",
+  "vol": "aci",
   "cutoff": "2026-12-04",
-  "version": "1",
+  "version": "3",
   "registry": "local",
-  "since": "2026-12-06T14:02:13+00:00",
-  "updated_at": "2026-12-06T14:02:13+00:00",
+  "since": "2026-12-06T19:29:00+00:00",
+  "updated_at": "2026-12-06T19:29:00+00:00",
   "eval_source": "backtest",
   "mean_reason": "aucun challenger significativement meilleur : statu quo",
   "vol_reason": "aucun challenger significativement meilleur : statu quo"
