@@ -1,166 +1,174 @@
-# Prévision de Coca-Cola (KO) : NeuralProphet, GARCH, MLflow et réentraînement automatique
+# Coca-Cola (KO) : analyse du cours et prévision par NeuralProphet
 
-Prévision des log-rendements et de la volatilité de KO à 1-5 séances, avec un banc d'évaluation
-rigoureux (backtest glissant, baselines, tests statistiques), un suivi des expériences dans **MLflow
-(DagsHub)**, une **boucle de réentraînement** champion / challenger surveillée, et un tableau de bord
-**Streamlit**.
+Analyse du cours de l'action Coca-Cola (KO, 2015-2026) et prévision à 1-5 séances par **NeuralProphet**
+(réseau AR-Net), menée avec un protocole de deep learning rigoureux et **servie via Streamlit** :
 
-- Travail initial : [notebooks/00_version_initiale_fono.ipynb](notebooks/00_version_initiale_fono.ipynb) (PR #1)
-- Revue de ce travail : [REVIEW.md](REVIEW.md)
+- cible stationnaire (log-rendements), hyperparamètres par **Optuna** sur une fenêtre de validation,
+  **ensemble de graines**, sous-jacents en régresseurs retardés ;
+- incertitude par **prédiction conforme adaptative** (ACI) ;
+- évaluation par **backtest glissant** sur 596 séances jamais utilisées pour un choix, contre des
+  références (naïf, dérive) et un **modèle fondation** (Chronos-Bolt, zero-shot), avec tests de
+  Diebold-Mariano et **étude d'ablation** de chaque choix de conception ;
+- explicabilité : courbes d'apprentissage, saillance des retards, importance des sous-jacents.
+
+Compléments : modèles de volatilité (EWMA, GARCH, GJR-t, HAR), suivi **MLflow (DagsHub)**, boucle de
+réentraînement champion / challenger (GitHub Actions) et simulation des politiques de réentraînement.
+
+- Travail initial : [notebooks/00_version_initiale_fono.ipynb](notebooks/00_version_initiale_fono.ipynb) (PR #1), revu dans [REVIEW.md](REVIEW.md)
 - Méthode détaillée : [docs/METHODE.md](docs/METHODE.md)
-- Le notebook de correction `notebooks/ko_neuralprophet_backtest.ipynb` (PR #2) est remplacé par ce package. Il lisait les prévisions de NeuralProphet sur la dernière ligne de `predict`, où seule `yhat5` est renseignée : les horizons 1 à 4 étaient vides (NaN). Le package utilise `predict(raw=True)` (colonnes `step0` à `step4` d'une même origine).
 
-## Résultats principaux
+## Résultats
 
-### 1. NeuralProphet ne bat pas le naïf sur la moyenne
+### 1. Ce que disent les données (`ko eda`)
 
-Backtest glissant du 2024-07-17 au 2026-12-04 (596 origines, 5 fenêtres de 120 séances, aucune donnée future).
+| Constat | Mesure | Conséquence pour le modèle |
+|---|---|---|
+| Le log-cours n'est pas stationnaire | ADF p = 0,98 ; KPSS p = 0,01 | modéliser les log-rendements (ADF p < 1e-29) |
+| Queues épaisses, asymétrie négative | kurtosis en excès 9,4 ; asymétrie -0,70 ; Jarque-Bera p ≈ 0 | perte MAE ; intervalles non gaussiens (conformes) |
+| Faible mémoire de la moyenne | Ljung-Box (10 retards) p ≈ 2e-9, mais ACF très faibles | un AR-Net peut exploiter un signal, s'il existe hors échantillon |
+| Volatilité en grappes | Ljung-Box sur r² p ≈ 0 | intervalles adaptatifs (ACI) ; GARCH en complément |
 
-**Moyenne** (MASE < 1 : meilleur que le naïf ; p = DM unilatéral contre le naïf)
+### 2. Étude principale : NeuralProphet contre références et état de l'art (`ko backtest`)
 
-| Modèle | MASE (moy. 5 horizons) | MASE h=1 | Exactitude directionnelle | p (DM) |
-|---|---|---|---|---|
-| drift | 0.997 | 1.000 | 0.53 | 0.273 |
-| naive | 1.000 | 1.000 | n/d | - |
-| np_exog | 1.016 | 1.011 | 0.52 | 0.882 |
-| np | 1.059 | 1.026 | 0.52 | 0.988 |
-| ma20 | 1.768 | 2.604 | 0.50 | 1.000 |
+Backtest glissant du 17/07/2024 au 04/12/2026 : 596 origines, 5 fenêtres de 120 séances, aucune donnée
+future. NeuralProphet est ré-entraîné toutes les 40 séances. MASE = erreur / erreur du naïf
+(sous 1 : meilleur que « demain = aujourd'hui »), moyenne des horizons 1 à 5.
 
-**Volatilité** (QLIKE : plus bas = mieux ; couverture visée 90 % ; VaR 95 % : dépassements visés 5 %)
+| Modèle | MASE | Exactitude directionnelle | Écart au naïf (DM, bilatéral) |
+|---|---|---|---|
+| Marche aléatoire avec dérive | 0,997 | 53 % | p = 0,55 |
+| **Naïf** (référence) | 1,000 | – | – |
+| Chronos-Bolt (modèle fondation, zero-shot) | 1,004 | 51 % | p = 0,49 |
+| **NeuralProphet, ensemble de 5 graines** | 1,009 | 51 % | p = 0,44 |
+| **NeuralProphet réglé** (modèle servi) | 1,012 | 52 % | p = 0,47 |
+| NeuralProphet + sous-jacents | 1,013 | 53 % | p = 0,32 |
+| NeuralProphet non réglé | 1,059 | 52 % | **p = 0,027 (pire)** |
+| NeuralProphet sur le cours en niveau (notebook initial) | 1,099 | 50 % | **p = 0,0002 (pire)** |
 
-| Modèle | QLIKE | Couverture 90 % | Dépassements VaR | Kupiec p | Christoffersen p | p (DM vs EWMA) |
-|---|---|---|---|---|---|---|
-| garch | -7.081 | 90.4% | 4.4% | 0.466 | 0.123 | 0.050 |
-| gjr_t | -7.074 | 89.5% | 4.7% | 0.733 | 0.096 | 0.212 |
-| ewma | -7.062 | 89.7% | 4.5% | 0.593 | 0.109 | - |
-| har | -7.059 | 91.1% | 3.2% | 0.030 | 0.632 | 0.532 |
+**Étude d'ablation** (Diebold-Mariano unilatéral, p < 0,05 : le premier est significativement meilleur) :
 
+| Choix de conception | p |
+|---|---|
+| Log-rendements plutôt que cours en niveau | **0,008** |
+| Hyperparamètres Optuna plutôt que configuration initiale | **0,019** |
+| Ensemble de graines plutôt que graine unique | 0,41 |
+| Avec sous-jacents plutôt que sans | 0,53 |
+| NeuralProphet plutôt que Chronos | 0,67 (équivalents) |
 
 Lecture :
-- **Aucun modèle de moyenne ne bat « demain = aujourd'hui »** de façon significative. NeuralProphet
-  sur rendements fait un peu moins bien que le naïf (MASE 1,059) ; les sous-jacents (PEP, XLP,
-  S&P 500, VIX) réduisent l'écart (1,016) sans le combler. L'exactitude directionnelle reste
-  proche de 50 %. C'est le résultat attendu pour une action très liquide, et il invalide la
-  conclusion « modèle validé, déployable » du notebook initial.
-- **La volatilité, elle, se prévoit.** Les intervalles à 90 % sont bien calibrés (89-91 %) et la VaR
-  passe les tests de Kupiec et de Christoffersen pour EWMA, GARCH et GJR-t. GARCH(1,1) a la meilleure
-  QLIKE, à la limite de la significativité contre l'EWMA (p = 0,050). HAR est trop prudent
-  (3,2 % de dépassements, Kupiec p = 0,03).
+- **Les choix de conception du deep learning comptent, et significativement** : passer des cours aux
+  rendements puis régler le réseau fait passer NeuralProphet de « significativement pire que le naïf »
+  (l'approche du notebook initial) à « au niveau du naïf ».
+- **Au niveau du naïf, c'est la limite du problème, pas celle du modèle** : le modèle fondation Chronos,
+  pré-entraîné sur un très grand corpus, fait exactement pareil. Une action très liquide est proche d'une
+  marche aléatoire ; l'autocorrélation détectée sur tout l'historique (Ljung-Box) ne se traduit pas en
+  gain hors échantillon.
+- **La graine compte autant que le réglage** : le meilleur essai Optuna (MASE de validation 1,017) donne
+  1,058 ± 0,038 sur 5 graines. D'où l'ensemble de graines, et un test jamais utilisé pour un choix.
+- **Sous-jacents** : seul le VIX a une importance par permutation positive (+1,4 % d'erreur quand on le
+  mélange) ; PEP, XLP et le S&P 500 n'apportent rien au-delà du passé de KO.
 
-### 2. Réentraîner aide, mais pas à n'importe quelle fréquence (simulation 2019-2026)
+### 3. Incertitude : la prévision conforme adaptative tient ses promesses
 
-La boucle a été rejouée séance par séance sur 1 988 origines (`ko replay`, résultats dans
-`artifacts/replay/`) :
+| Intervalle à 90 % autour de NeuralProphet | Couverture | VaR 95 % à 1 jour : dépassements | Kupiec p | Christoffersen p |
+|---|---|---|---|---|
+| **Conforme adaptatif (ACI)**, en production | **89,7 %** | 3,9 % | 0,18 | 0,90 |
+| Conforme statique | 85,7 % | 5,0 % | 0,97 | 0,64 |
+| GARCH(1,1) (complément) | 90,0 % | 4,2 % | 0,35 | 0,14 |
+| EWMA (complément) | 89,1 % | 4,5 % | 0,59 | 0,11 |
 
-| Constat (volatilité, perte QLIKE) | Test de Diebold-Mariano |
-|---|---|
-| GJR-t réentraîné chaque semaine bat GJR-t jamais réentraîné | p = 0,022 |
-| Réentraînement hebdomadaire contre mensuel : aucune différence | p = 0,31 |
-| Fenêtre croissante contre fenêtre glissante de 3 ans : la croissante fait mieux (non significatif) | p = 0,09 |
-| La sélection automatique champion / challenger bat l'EWMA seule | p = 0,009 |
-| La sélection automatique bat le GJR-t jamais réentraîné | p = 0,041 |
+Le conforme statique sous-couvre, car la volatilité du test n'est pas celle de la validation. ACI
+corrige la largeur en ligne (pas γ = 0,05 fixé a priori ; de 0,01 à 0,1, la couverture reste entre 88 et
+90 %). GARCH fait aussi bien sur la couverture et mieux en QLIKE : le contrôle de promotion choisit entre
+les deux sur les 26 dernières semaines.
 
-Un modèle jamais réentraîné voit sa VaR se dégrader (5,9 % de dépassements au lieu de 5 %, couverture
-87 % au lieu de 90 %). Pour la moyenne, la dérive bat le naïf de façon tout juste significative
-(p = 0,04) mais négligeable (MASE 0,996) ; la sélection automatique ne fait pas mieux que le naïf.
+### 4. Compléments : réentraînement (simulation 2019-2026, `ko replay`)
 
-**Réponse à « le modèle s'améliore-t-il avec le temps ? »** : réentraîner régulièrement maintient la
-qualité des prévisions de volatilité et des intervalles ; un réentraînement mensuel suffit ; aucun
-réentraînement ne rend la moyenne prévisible.
+Sur la volatilité, réentraîner GJR-t bat le modèle figé (DM p = 0,022), hebdomadaire et mensuel sont
+équivalents (p = 0,31), et la sélection automatique champion / challenger bat l'EWMA seule (p = 0,009).
+Un modèle jamais réentraîné voit sa VaR se dégrader (5,9 % de dépassements au lieu de 5 %).
 
+## L'application Streamlit
+
+`app/streamlit_app.py`, sept onglets :
+1. **Analyse du cours** : cours, volatilité glissante, distribution, ACF, tests de stationnarité, sous-jacents ;
+2. **Prévision NeuralProphet** : 5 prochaines séances avec intervalle ACI, comparée au naïf ;
+3. **Dans le modèle** : hyperparamètres, courbes d'apprentissage, saillance des retards, importance des
+   sous-jacents, essais Optuna, sensibilité à la graine, prévisions de validation ;
+4. **Évaluation** : MASE par horizon, ablation, intervalles, stabilité par fenêtre ;
+5. **Suivi et réentraînement** : prévisions live contre cours réalisés, dérive, historique des champions ;
+6. **Compléments : volatilité** : GARCH & co, simulation des politiques de réentraînement ;
+7. **Méthode**.
+
+L'application ne fait que lire `data/` et `artifacts/` : ni torch ni NeuralProphet ne sont installés sur
+Streamlit Cloud (`app/requirements.txt` : streamlit, pandas, numpy, plotly).
 
 ## Architecture
 
 ```
-configs/config.toml        toute la configuration (tickers, horizons, candidats, règles de promotion)
-data/raw/prices.csv        instantané figé des cours (+ prices.meta.json : empreinte SHA-256)
+configs/config.toml        toute la configuration (hyperparamètres réglés, candidats, règles de promotion)
+data/raw/prices.csv        cours figés (+ prices.meta.json : empreinte SHA-256)
 src/ko_forecast/
-  data.py                  téléchargement Yahoo, instantané, table de modélisation (rendements, Garman-Klass)
-  models/                  baselines, NeuralProphet (rendements, sous-jacents), EWMA, GARCH, GJR-t, HAR
-  evaluation.py            backtest glissant, MASE, QLIKE, couverture, Diebold-Mariano, Kupiec, Christoffersen
-  gate.py                  contrôle de promotion champion / challenger
-  ledger.py                registre des prévisions en ajout seul
-  monitoring.py            performance live glissante, dérive des données
-  tracking.py              MLflow (DagsHub ou local), modèle pyfunc, Model Registry (alias champion)
-  pipeline.py              tâches : backtest, predict, evaluate, retrain, daily
-  replay.py                simulation des politiques de réentraînement sur 2019-2026
-  experiments.py           Optuna et sensibilité à la graine (NeuralProphet)
-artifacts/                 résultats lus par l'application (champion, registre, surveillance, backtest, simulation)
-app/streamlit_app.py       tableau de bord (léger : ni torch ni NeuralProphet)
-.github/workflows/         boucle quotidienne (daily.yml) et tests (tests.yml)
+  data.py                  téléchargement Yahoo, instantané, table de modélisation
+  eda.py                   analyse exploratoire du cours
+  models/neural.py         NeuralProphet (rendements, niveau, sous-jacents, ensemble), conforme, ACI
+  models/foundation.py     Chronos-Bolt (zero-shot)
+  models/baselines.py      naïf, dérive, moyenne mobile
+  models/volatility.py     EWMA, GARCH, GJR-t, HAR (compléments)
+  evaluation.py            backtest glissant, métriques, Diebold-Mariano, Kupiec, Christoffersen, ACI
+  experiments.py           Optuna, sensibilité à la graine
+  np_analysis.py           courbes d'apprentissage, saillance, importance des sous-jacents
+  gate.py, ledger.py, monitoring.py, pipeline.py, replay.py, tracking.py   production et MLflow
+app/streamlit_app.py       application
+tests/                     20 tests (pas de fuite temporelle, métriques, NeuralProphet, conforme, ACI)
 ```
 
-## Installation
+## Installation et commandes
 
 ```bash
-uv sync --all-extras          # Python 3.11, torch CPU, NeuralProphet 0.9, MLflow 2.x
-cp .env.example .env          # puis renseigner le token DagsHub (sinon MLflow local : mlflow.db)
+uv sync --all-extras          # Python 3.11, torch 2.5.1 CPU, NeuralProphet 0.9, Chronos, MLflow 2.x
+cp .env.example .env          # token DagsHub (sinon MLflow local : mlflow.db)
 uv run pytest -q
 ```
 
-## Commandes
-
-| Commande | Rôle |
-|---|---|
-| `uv run ko update-data` | télécharge et fige les données |
-| `uv run ko backtest [--no-np]` | backtest glissant de toutes les combinaisons moyenne x volatilité |
-| `uv run ko replay [--with-np]` | rejoue les politiques de réentraînement sur l'historique |
-| `uv run ko tune --trials 20` | Optuna sur NeuralProphet (fenêtre de validation, avant le test) |
-| `uv run ko seeds --n 10` | sensibilité de NeuralProphet à la graine |
-| `uv run ko retrain` | réentraînement + contrôle de promotion + enregistrement MLflow |
-| `uv run ko predict` / `ko evaluate` | prévision du jour / évaluation des prévisions échues |
-| `uv run ko daily` | boucle complète (ce que lance la CI chaque soir) |
-| `uv run streamlit run app/streamlit_app.py` | tableau de bord en local |
-| `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db` | MLflow local |
-
-## Boucle de réentraînement
-
-Chaque soir de bourse (GitHub Actions, 22:30 UTC) :
-
-1. téléchargement des cours ;
-2. évaluation des prévisions échues du registre et surveillance (performance glissante, dérive) ;
-3. réentraînement le vendredi, ou plus tôt sur alerte (au plus une fois tous les 5 jours) ;
-4. prévision des 5 prochaines séances par le champion, la baseline et les challengers ;
-5. commit de `data/raw` et `artifacts/` : Streamlit Cloud se met à jour.
-
-Le champion est la combinaison d'un modèle de moyenne et d'un modèle de volatilité. Un challenger
-ne le remplace que s'il le bat significativement (Diebold-Mariano unilatéral, p < 0,05) sur les
-26 dernières semaines ; pour la volatilité, sa VaR doit aussi passer le test de Kupiec. Si le naïf
-bat significativement le champion, retour au naïf. Chaque décision est journalisée dans MLflow et
-dans `artifacts/retrain_history.csv`.
-
-Le modèle enregistré dans MLflow est une « recette » (spécification, configuration, date de coupure) :
-il se ré-estime de façon déterministe au chargement. Il n'y a donc ni fichier torch à désérialiser,
-ni chargement non sécurisé (`TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`), contrairement au notebook initial.
-
-```python
-import mlflow
-model = mlflow.pyfunc.load_model("models:/ko-forecaster@champion")
-model.predict(build_dataset())   # 5 lignes : rendement, écart-type, intervalle 90 %, prix
-```
+| Commande | Rôle | Durée (CPU) |
+|---|---|---|
+| `uv run ko update-data` | télécharge et fige les cours | secondes |
+| `uv run ko eda` | analyse exploratoire | secondes |
+| `uv run ko tune --trials 15` | Optuna sur NeuralProphet (validation) | ~35 min |
+| `uv run ko seeds --n 5` | sensibilité à la graine | ~10 min |
+| `uv run ko backtest` | étude principale (ablation, Chronos, intervalles) | ~2 h |
+| `uv run ko backtest --from-records` | recalcule les tables sans réentraîner | secondes |
+| `uv run ko analyze` | analyse du modèle servi | ~3 min |
+| `uv run ko daily` | boucle quotidienne (données, évaluation, réentraînement, prévision) | 5-25 min |
+| `uv run ko replay` | simulation des politiques de réentraînement | ~10 min |
+| `uv run streamlit run app/streamlit_app.py` | application en local | |
 
 ## Mise en service
 
 ### MLflow sur DagsHub
-1. Sur dagshub.com, se connecter avec GitHub et **connecter le dépôt** `AizG237/deeplearning_neural_prophet`.
-2. Copier le token (User settings > Tokens).
-3. En local : `.env` (voir `.env.example`). Dans GitHub : Settings > Secrets and variables > Actions,
-   créer `MLFLOW_TRACKING_URI` (`https://dagshub.com/AizG237/deeplearning_neural_prophet.mlflow`),
-   `MLFLOW_TRACKING_USERNAME` (`AizG237`) et `MLFLOW_TRACKING_PASSWORD` (le token).
-4. Lancer une première fois `ko backtest` et `ko replay` pour peupler les expériences, puis le workflow
-   `daily-pipeline` (onglet Actions > Run workflow, tâche `retrain`).
+1. Sur dagshub.com, se connecter avec GitHub et connecter le dépôt `AizG237/deeplearning_neural_prophet`.
+2. Créer un token (User settings > Tokens).
+3. En local : `.env` (voir `.env.example`). Dans GitHub (Settings > Secrets and variables > Actions) :
+   `MLFLOW_TRACKING_URI` = `https://dagshub.com/AizG237/deeplearning_neural_prophet.mlflow`,
+   `MLFLOW_TRACKING_USERNAME` = `AizG237`, `MLFLOW_TRACKING_PASSWORD` = le token.
+4. Lancer le workflow `daily-pipeline` (Actions > Run workflow) avec la tâche `retrain`, puis `backtest`.
+
+Les expériences déjà calculées l'ont été avec un MLflow local (`registry: local` dans
+`artifacts/champion.json`) ; la numérotation des versions repart de 1 sur DagsHub.
 
 ### Streamlit Community Cloud
-1. share.streamlit.io > Create app > dépôt `AizG237/deeplearning_neural_prophet`, branche `main`,
-   fichier `app/streamlit_app.py`, Python 3.11.
-2. Les dépendances viennent de `app/requirements.txt` (streamlit, pandas, numpy, plotly : environ
-   150 Mo installés). torch et NeuralProphet (plus de 1 Go) ne sont jamais installés sur Streamlit :
-   l'application ne fait que lire `data/` et `artifacts/`, ce qui la garde largement sous les limites
-   de l'offre gratuite. Les calculs lourds tournent dans GitHub Actions.
+share.streamlit.io > Create app > dépôt `AizG237/deeplearning_neural_prophet`, branche `main`, fichier
+`app/streamlit_app.py`, Python 3.11. Les calculs lourds tournent dans GitHub Actions, qui commite
+`data/` et `artifacts/` chaque soir : l'application se met à jour seule.
 
 ## Reproductibilité
+- Versions figées par `uv.lock` (torch 2.5.1 CPU, NeuralProphet 0.9.0, transformers 4.x, MLflow 2.22).
+- Données figées dans `data/raw/prices.csv` ; chaque run MLflow porte l'empreinte des données et le commit.
+- Graines fixées ; un NeuralProphet (spécification, coupure) est reconstruit à l'identique, ce qui permet
+  de le servir depuis MLflow sans désérialiser torch (le notebook initial désactivait la protection
+  `weights_only` de `torch.load`).
+- Le notebook de correction de la PR #2 a été retiré : il lisait les prévisions de NeuralProphet sur la
+  dernière ligne de `predict`, où seule `yhat5` est renseignée. Le package utilise `predict(raw=True)`.
 
-- Versions figées par `uv.lock` (torch 2.5.1 CPU, NeuralProphet 0.9.0, MLflow 2.22, SQLAlchemy < 2.1).
-- Données figées dans `data/raw/prices.csv` ; chaque run MLflow porte l'empreinte SHA-256 des données
-  et le commit git.
-- Graines fixées ; un même NeuralProphet (spécification, coupure) est reconstruit à l'identique.
+Projet pédagogique : aucune recommandation d'investissement.

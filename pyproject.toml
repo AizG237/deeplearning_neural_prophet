@@ -23,6 +23,8 @@ train = [
     "sqlalchemy>=2.0,<2.1",  # mlflow 2.x importe FallbackAsyncAdaptedQueuePool, retiré en 2.1
     "optuna>=4.0",
     "matplotlib>=3.8",
+    "chronos-forecasting>=1.5",
+    "transformers>=4.48,<5",  # transformers 5 exige torch >= 2.6 (incompatible avec NeuralProphet 0.9)
 ]
 app = [
     "streamlit>=1.50",

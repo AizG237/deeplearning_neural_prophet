@@ -1,13 +1,15 @@
 """Contrôle de promotion champion / challenger, fixé avant de lancer la boucle.
 
-Deux champions indépendants : un modèle de moyenne et un modèle de volatilité.
+Deux champions : un modèle de moyenne (variantes de NeuralProphet) et un modèle d'intervalle
+(conforme ou volatilité), évalué autour de la moyenne du champion.
 
 Moyenne (perte : erreur absolue du rendement cumulé, moyenne des horizons)
   - un challenger remplace le champion seulement s'il le bat significativement
     (Diebold-Mariano unilatéral, p < dm_alpha). À défaut, le champion reste : statu quo par défaut ;
-  - garde-fou : si le naïf bat significativement le champion, retour au naïf.
+  - référence : si le naïf bat significativement le champion, c'est signalé ; retour au naïf
+    seulement si `fallback_to_naive = true`.
 
-Volatilité (perte : QLIKE)
+Intervalle (perte : QLIKE)
   - même règle, avec en plus une VaR bien calibrée (Kupiec p >= kupiec_alpha) ;
   - garde-fou : si le champion échoue au test de Kupiec, il est remplacé par le candidat
     calibré de QLIKE la plus faible.
@@ -25,16 +27,18 @@ def spec_for(kind: str, name: str, other: str | None = None) -> str:
     return f"{name}+{other or 'ewma'}" if kind == "mean" else f"{other or 'naive'}+{name}"
 
 
-def decide(rec: pd.DataFrame, kind: str, current: str, candidates: list[str], cfg: dict, step: int = 1) -> dict:
+def decide(rec: pd.DataFrame, kind: str, current: str, candidates: list[str], cfg: dict, step: int = 1,
+           other: str | None = None) -> dict:
+    """`other` : composant associé (pour la volatilité, la moyenne du champion)."""
     p = cfg["promotion"]
     alpha, h = float(cfg["forecast"]["alpha"]), int(cfg["forecast"]["horizon"])
     loss = "ae" if kind == "mean" else "qlike"
     rec = add_losses(rec, alpha) if "ae" not in rec else rec
-    champ = spec_for(kind, current)
+    champ = spec_for(kind, current, other)
 
     rows = []
     for c in candidates:
-        s = spec_for(kind, c)
+        s = spec_for(kind, c, other)
         g = rec[rec["model"] == s]
         if g.empty:
             continue
@@ -61,10 +65,14 @@ def decide(rec: pd.DataFrame, kind: str, current: str, candidates: list[str], cf
         new = best["candidate"]
         reason = f"{new} bat {current} ({metric} {best[metric]:.4f}, DM p={best['p_better_than_champion']:.3f})"
 
-    if kind == "mean" and new != "naive" and "naive" in candidates:
-        t = compare(rec, spec_for(kind, "naive"), spec_for(kind, new), loss, h, step)
+    ref = p.get("reference", "naive")
+    if kind == "mean" and new != ref and (rec["model"] == spec_for(kind, ref)).any():
+        t = compare(rec, spec_for(kind, ref), spec_for(kind, new), loss, h, step)
         if pd.notna(t["p_a_better"]) and t["p_a_better"] < p["dm_alpha"]:
-            new, reason = "naive", f"garde-fou : le naïf bat significativement {new} (p={t['p_a_better']:.3f})"
+            if p.get("fallback_to_naive", True):
+                new, reason = ref, f"garde-fou : le naïf bat significativement {new} (p={t['p_a_better']:.3f})"
+            else:
+                reason += f" ; ALERTE : le naïf bat significativement {new} (p={t['p_a_better']:.3f})"
     if kind == "vol":
         cur = table[table["candidate"] == new]
         if not cur.empty and not calibrated(cur.iloc[0]):

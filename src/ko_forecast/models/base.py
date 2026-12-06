@@ -55,6 +55,8 @@ class Forecaster:
 
     def __init__(self, mean: Component, vol: Component):
         self.mean, self.vol = mean, vol
+        if hasattr(vol, "mean"):  # intervalle conforme : lié au modèle de moyenne
+            vol.mean = mean
 
     @property
     def name(self) -> str:

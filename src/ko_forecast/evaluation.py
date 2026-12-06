@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from .models import build_mean, build_vol, split_spec
+from .models import build_mean, build_vol, split_spec, valid_spec
 from .models.base import Component
 
 
@@ -40,8 +40,10 @@ def recent_origins(n: int, weeks: int, h: int, step: int = 1) -> np.ndarray:
 # --------------------------------------------------------------------------- backtest
 def component_paths(data: pd.DataFrame, comp: Component, positions: Iterable[int], h: int,
                     window: int | None = None, refit_every: int | None = None,
-                    progress: bool = False) -> dict[int, np.ndarray]:
-    """Prévisions d'un composant à chaque origine, avec ré-estimation périodique."""
+                    progress: bool = False, conformal: dict | None = None) -> dict[int, np.ndarray]:
+    """Prévisions d'un composant à chaque origine, avec ré-estimation périodique.
+    Si `conformal` est un dict et le composant est NeuralProphet, on y range la variance
+    équivalente de son intervalle conforme à chaque origine."""
     every = refit_every or comp.refit_every
     out, last_fit = {}, None
     positions = list(positions)
@@ -52,6 +54,8 @@ def component_paths(data: pd.DataFrame, comp: Component, positions: Iterable[int
             comp.fit(hist)
             last_fit = pos
         out[pos] = np.asarray(comp.predict(hist, h), float)
+        if conformal is not None and hasattr(comp, "conformal_var"):
+            conformal[pos] = comp.conformal_var(h)
         if progress and (i % 20 == 0 or i == len(positions) - 1):
             print(f"  {comp.name}: {i + 1}/{len(positions)}", flush=True)
     return out
@@ -65,10 +69,12 @@ def run_backtest(data: pd.DataFrame, specs: list[str], positions: Iterable[int],
     estimé qu'une fois, puis combiné. Renvoie une ligne par (origine, modèle, horizon)."""
     refit_every = refit_every or {}
     positions = [int(p) for p in positions if p + h < len(data)]
+    specs = [s for s in specs if valid_spec(s)]
     means = {m for m, _ in map(split_spec, specs)}
-    vols = {v for _, v in map(split_spec, specs)}
-    mean_paths = {m: component_paths(data, build_mean(m, cfg), positions, h, window, refit_every.get(m), progress)
-                  for m in sorted(means)}
+    vols = {v for _, v in map(split_spec, specs)} - {"conformal", "aci"}
+    conf: dict[str, dict] = {m: {} for m in means}
+    mean_paths = {m: component_paths(data, build_mean(m, cfg), positions, h, window, refit_every.get(m), progress,
+                                     conformal=conf[m]) for m in sorted(means)}
     vol_paths = {v: component_paths(data, build_vol(v, cfg), positions, h, window, refit_every.get(v), progress)
                  for v in sorted(vols)}
     r = data["r"].to_numpy()
@@ -78,11 +84,19 @@ def run_backtest(data: pd.DataFrame, specs: list[str], positions: Iterable[int],
         y = np.cumsum(r[pos + 1: pos + 1 + h])
         for spec in specs:
             m, v = split_spec(spec)
-            mu, sd = np.cumsum(mean_paths[m][pos]), np.sqrt(np.cumsum(vol_paths[v][pos]))
+            var = conf[m][pos] if v in ("conformal", "aci") else vol_paths[v][pos]
+            mu, sd = np.cumsum(mean_paths[m][pos]), np.sqrt(np.cumsum(var))
             for k in range(h):
                 rows.append((data.index[pos], pos, spec, m, v, k + 1, mu[k], sd[k], y[k]))
     rec = pd.DataFrame(rows, columns=["origin", "pos", "model", "mean", "vol", "h", "mu", "sd", "y"])
     rec["lo"], rec["hi"] = rec["mu"] - z * rec["sd"], rec["mu"] + z * rec["sd"]
+    if (rec["vol"] == "aci").any():  # ACI : rejoué en ligne sur les échéances réalisées, sans regarder le futur
+        from .config import load_config
+
+        gamma = float((cfg or load_config())["models"]["aci_gamma"])
+        aci = rec[rec["vol"] == "aci"].assign(vol="conformal")
+        rec = pd.concat([rec[rec["vol"] != "aci"], apply_aci(aci, "conformal", alpha, gamma)[lambda d: d["vol"] == "aci"]],
+                        ignore_index=True)
     if test_start is not None and test_size:
         rec["fold"] = (rec["pos"] - test_start) // test_size
     return rec
@@ -205,3 +219,57 @@ def compare(rec: pd.DataFrame, a: str, b: str, loss: str, h: int, step: int) -> 
     idx = la.index.intersection(lb.index)
     res = dm_test(la.loc[idx].to_numpy(), lb.loc[idx].to_numpy(), lag=max(0, math.ceil(h / step) - 1))
     return {"a": a, "b": b, "loss": loss, **res}
+
+
+# --------------------------------------------------------------------------- conformal adaptatif
+def aci_log_scales(pos: np.ndarray, y: np.ndarray, mu: np.ndarray, sd: np.ndarray, h: int, alpha: float,
+                   gamma: float, bound: float = 2.0) -> np.ndarray:
+    """Inférence conforme adaptative (Gibbs & Candès, 2021), sous forme de suivi de quantile
+    (Angelopoulos, Candès & Tibshirani, 2023) : la demi-largeur est multipliée par exp(s_t), avec
+    s <- s + gamma * (erreur - alpha) à chaque échéance réalisée. Une prévision à h pas n'est
+    connue que h séances plus tard : seules les origines j avec pos_j + h <= pos_t sont utilisées.
+    Renvoie s_t pour chaque origine (lignes triées par position)."""
+    z = stats.norm.ppf(1 - alpha / 2)
+    out = np.zeros(len(pos))
+    s, nxt = 0.0, 0
+    for i in range(len(pos)):
+        while nxt < i and pos[nxt] + h <= pos[i]:
+            half = z * sd[nxt] * np.exp(out[nxt])
+            miss = abs(y[nxt] - mu[nxt]) > half
+            s = float(np.clip(s + gamma * (miss - alpha), -bound, bound))
+            nxt += 1
+        out[i] = s
+    return out
+
+
+def apply_aci(rec: pd.DataFrame, base_vol: str, alpha: float, gamma: float, name: str = "aci") -> pd.DataFrame:
+    """Ajoute, pour chaque modèle « m+base_vol », la variante « m+aci » à intervalle adaptatif."""
+    z = stats.norm.ppf(1 - alpha / 2)
+    out = []
+    for model, g in rec[rec["vol"] == base_vol].groupby("model"):
+        for h, gh in g.groupby("h"):
+            gh = gh.sort_values("pos").copy()
+            s = aci_log_scales(gh["pos"].to_numpy(), gh["y"].to_numpy(), gh["mu"].to_numpy(),
+                               gh["sd"].to_numpy(), int(h), alpha, gamma)
+            gh["sd"] = gh["sd"] * np.exp(s)
+            gh["lo"], gh["hi"] = gh["mu"] - z * gh["sd"], gh["mu"] + z * gh["sd"]
+            gh["vol"] = name
+            gh["model"] = model.split("+")[0] + "+" + name
+            out.append(gh)
+    return pd.concat([rec, *out], ignore_index=True) if out else rec
+
+
+def aci_live_scale(ev: pd.DataFrame, spec: str, h: int, alpha: float, gamma: float, bound: float = 2.0) -> np.ndarray:
+    """Facteur ACI courant pour chaque horizon, à partir des prévisions émises (intervalle tel
+    qu'il a été publié) et arrivées à échéance dans le registre."""
+    out = np.ones(h)
+    if ev is None or ev.empty:
+        return out
+    g = ev[(ev["model"] == spec) & ev["y"].notna()].sort_values("origin")
+    for k in range(1, h + 1):
+        s = 0.0
+        for _, r in g[g["h"] == k].iterrows():
+            miss = (r["y"] < r["lo"]) or (r["y"] > r["hi"])
+            s = float(np.clip(s + gamma * (miss - alpha), -bound, bound))
+        out[k - 1] = np.exp(s)
+    return out

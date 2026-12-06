@@ -1,4 +1,4 @@
-"""Phase 6 : le système s'améliore-t-il avec le temps ?
+"""Complément : le système s'améliore-t-il avec le temps ?
 
 On rejoue la boucle de production sur l'historique (depuis replay.start), séance par séance,
 sans jamais utiliser de données futures, et on compare plusieurs politiques de réentraînement :
@@ -51,6 +51,8 @@ def _gate_policy(rec: pd.DataFrame, kind: str, candidates: list[str], cfg: dict)
     weeks = cfg["promotion"]["eval_weeks"]
     h = int(cfg["forecast"]["horizon"])
     current = cfg["promotion"]["initial_mean"] if kind == "mean" else cfg["promotion"]["initial_vol"]
+    if current not in candidates:  # la simulation porte sur les modèles rapides
+        current = candidates[0]
     # candidats réentraînés chaque semaine ; NeuralProphet (lourd) est réentraîné chaque mois
     weekly = rec[rec["model"].str.endswith("|weekly") | (rec["model"] == "np+ewma|monthly")].copy()
     weekly["model"] = weekly["model"].str.replace(r"\|.*$", "", regex=True)
@@ -78,7 +80,7 @@ def policy_tests(rec: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     h = int(cfg["forecast"]["horizon"])
     pairs = []
     for v in cfg["models"]["vol_candidates"]:
-        if v == "ewma":
+        if v in ("ewma", "conformal"):
             continue
         base = f"naive+{v}"
         pairs += [("vol", f"{base}|weekly", f"{base}|static"), ("vol", f"{base}|monthly", f"{base}|static"),
@@ -105,7 +107,7 @@ def run(cfg: dict | None = None, with_np: bool = False, log: bool = True) -> dic
     zero = {p: np.zeros(h) for p in positions}
     ewma = component_paths(data, build_vol("ewma", cfg), positions, h)
 
-    vol_names = cfg["models"]["vol_candidates"]
+    vol_names = [v for v in cfg["models"]["vol_candidates"] if v != "conformal"]  # conforme : lié à NeuralProphet
     mean_names = ["naive", "drift", "ma20"] + (["np"] if with_np else [])
     recs = []
     for v in vol_names:

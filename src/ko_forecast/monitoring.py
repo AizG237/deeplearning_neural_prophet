@@ -64,11 +64,11 @@ def check(data: pd.DataFrame, ev: pd.DataFrame, cfg: dict) -> dict:
                 alerts.append(f"VaR du champion mal calibrée (Kupiec p={r['kupiec_p']:.3f})")
         ev_ok = add_losses(ev.dropna(subset=["y"]), float(cfg["forecast"]["alpha"]))
         champs = ev_ok.loc[ev_ok["role"] == "champion", "model"].unique()
-        base = ev_ok.loc[ev_ok["role"] == "baseline", "model"].unique()
-        if len(champs) and len(base):
-            sub = ev_ok[ev_ok["role"].isin(["champion", "baseline"])].copy()
-            sub["model"] = sub["role"]
-            t = compare(sub, "baseline", "champion", "ae", int(cfg["forecast"]["horizon"]), 1)
+        ref_spec = f"{cfg['promotion'].get('reference', 'naive')}+ewma"
+        if len(champs) and (ev_ok["model"] == ref_spec).any():
+            sub = ev_ok[(ev_ok["role"] == "champion") | (ev_ok["model"] == ref_spec)].copy()
+            sub["model"] = np.where(sub["role"] == "champion", "champion", "reference")
+            t = compare(sub, "reference", "champion", "ae", int(cfg["forecast"]["horizon"]), 1)
             if pd.notna(t["p_a_better"]) and t["p_a_better"] < alpha_dm:
                 alerts.append(f"le naïf bat significativement le champion (DM p={t['p_a_better']:.3f})")
     report = {"checked_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),

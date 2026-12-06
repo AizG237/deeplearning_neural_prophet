@@ -16,20 +16,57 @@ step = 5             # espacement des origines (jours) pour les modèles lourds
 step_fast = 1        # espacement pour les modèles rapides (baselines, volatilité)
 
 [models]
-mean_candidates = ["naive", "drift", "ma20", "np", "np_exog"]
-vol_candidates = ["ewma", "garch", "gjr_t", "har"]
+# Production : NeuralProphet (modèle central). Le contrôle de promotion choisit parmi ces variantes.
+mean_candidates = ["np", "np_exog", "np_ens"]
+# Références : le modèle doit les battre pour avoir une valeur (surveillées en continu)
+references = ["naive", "drift"]
+# Étude d'ablation et état de l'art (backtest uniquement)
+benchmarks = ["np_level", "np_default", "chronos", "ma20"]
+# Intervalles : conforme adaptatif (ACI) en production ; conforme statique et volatilité en complément
+vol_candidates = ["aci", "conformal", "ewma", "garch", "gjr_t", "har"]
+aci_gamma = 0.05    # pas de l'inférence conforme adaptative, fixé a priori (non choisi sur le test)
+ensemble_seeds = 5
+chronos_model = "amazon/chronos-bolt-small"
+chronos_context = 512
 ewma_lambda = 0.94   # RiskMetrics
 refit_every_fast = 5 # ré-estimation des modèles rapides (jours)
-refit_every_np = 20  # ré-estimation de NeuralProphet (jours) en backtest
+refit_every_np = 40  # ré-estimation de NeuralProphet en backtest (jours de bourse, ~2 mois)
 
+# Hyperparamètres retenus : recherche Optuna sur la fenêtre de validation (avant le test),
+# voir artifacts/tuning/best_np.json. Le test n'a jamais servi au choix.
 [neuralprophet]
+n_lags = 20
+ar_layers = [16]
+epochs = 60
+batch_size = 64
+learning_rate = 0.02856
+ar_reg = 0.0026
+loss_func = "MAE"
+val_share = 0.15     # part finale du train : early stopping et calibration conforme
+seed = 68028
+exog_lags = 5
+
+# Configuration avant réglage (ablation : effet d'Optuna)
+[neuralprophet_default]
 n_lags = 30
 ar_layers = [32, 16]
 epochs = 60
 batch_size = 64
 learning_rate = 0.003
 loss_func = "MAE"
-val_share = 0.15     # part finale du train utilisée pour l'early stopping
+val_share = 0.15
+seed = 68028
+exog_lags = 5
+
+# Configuration du notebook initial (fono.ipynb), appliquée au cours en niveau (ablation)
+[neuralprophet_initial]
+n_lags = 30
+ar_layers = [32, 16]
+epochs = 60
+batch_size = 64
+learning_rate = 0.01
+loss_func = "MAE"
+val_share = 0.15
 seed = 68028
 exog_lags = 5
 
@@ -38,8 +75,10 @@ eval_weeks = 26      # fenêtre récente sur laquelle champion et challengers so
 dm_alpha = 0.05      # seuil du test de Diebold-Mariano (unilatéral)
 kupiec_alpha = 0.05  # couverture de la VaR acceptée si p >= seuil
 min_live_origins = 60  # en dessous, la comparaison utilise un backtest récent plutôt que le registre live
-initial_mean = "naive"
-initial_vol = "ewma"
+initial_mean = "np"
+initial_vol = "aci"
+reference = "naive"
+fallback_to_naive = false  # true : retour automatique au naïf s'il bat significativement le champion ; false : alerte seulement
 
 [monitoring]
 windows = [20, 60]   # fenêtres glissantes (origines)

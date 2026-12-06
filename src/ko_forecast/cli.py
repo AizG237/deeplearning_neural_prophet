@@ -11,11 +11,16 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="ko", description="Prévision KO : données, backtest, MLflow, réentraînement")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("update-data", help="télécharge et fige les données (data/raw)")
+    sub.add_parser("eda", help="analyse exploratoire du cours -> artifacts/eda")
+    an = sub.add_parser("analyze", help="analyse du modèle NeuralProphet servi -> artifacts/neuralprophet")
+    an.add_argument("--model", help="variante (par défaut : champion)")
     bt = sub.add_parser("backtest", help="backtest glissant de toutes les combinaisons moyenne x volatilité")
-    bt.add_argument("--no-np", action="store_true", help="sans NeuralProphet (rapide)")
+    bt.add_argument("--no-np", action="store_true", help="sans NeuralProphet ni Chronos (rapide)")
     bt.add_argument("--folds", type=int)
     bt.add_argument("--test-size", type=int)
     bt.add_argument("--no-mlflow", action="store_true")
+    bt.add_argument("--from-records", action="store_true",
+                    help="recalcule les tables depuis records.parquet (sans réentraîner)")
     sub.add_parser("predict", help="prévision du jour -> artifacts/ledger.csv")
     sub.add_parser("evaluate", help="évalue les prévisions échues et surveille la dérive")
     sub.add_parser("retrain", help="réentraîne et applique le contrôle champion / challenger")
@@ -43,12 +48,24 @@ def main(argv: list[str] | None = None) -> None:
         from .config import load_config
 
         cfg = load_config()
-        means = [m for m in cfg["models"]["mean_candidates"] if not (a.no_np and m.startswith("np"))]
-        out = pipeline.backtest(cfg, means=means, n_folds=a.folds, test_size=a.test_size, log=not a.no_mlflow)
+        mc = cfg["models"]
+        means = [m for m in [*mc["references"], *mc["mean_candidates"], *mc["benchmarks"]]
+                 if not (a.no_np and (m.startswith("np") or m == "chronos"))]
+        vols = [v for v in mc["vol_candidates"] if not (a.no_np and v == "conformal")]
+        out = pipeline.backtest_from_records(cfg, log=not a.no_mlflow) if a.from_records else             pipeline.backtest(cfg, means=means, vols=vols, n_folds=a.folds, test_size=a.test_size, log=not a.no_mlflow)
         s_ = out["summary"]
         print(s_[s_["h"] == "all"].round(4).to_string(index=False))
         print(out["var"].round(4).to_string(index=False))
         print(out["dm"].round(4).to_string(index=False))
+        print(out["ablation"].round(4).to_string(index=False))
+    elif a.cmd == "eda":
+        from .eda import run as eda_run
+
+        eda_run()
+    elif a.cmd == "analyze":
+        from .np_analysis import run as analyze_run
+
+        analyze_run(mean=a.model)
     elif a.cmd == "predict":
         pipeline.predict()
     elif a.cmd == "evaluate":

@@ -139,3 +139,30 @@ def test_ewma_matches_recursion(data):
     for x in r[1:]:
         s = lam * s + (1 - lam) * x ** 2
     assert v.predict(data, 1)[0] == pytest.approx(s)
+
+
+def test_aci_restores_coverage_when_intervals_too_narrow():
+    """Intervalles deux fois trop étroits : ACI doit les élargir jusqu'à la couverture visée."""
+    from ko_forecast.evaluation import apply_aci
+
+    rng = np.random.default_rng(5)
+    n, alpha = 3000, 0.10
+    y = rng.normal(0, 1, n)
+    rec = pd.DataFrame({"origin": pd.bdate_range("2015-01-01", periods=n), "pos": np.arange(n), "model": "np+conformal",
+                        "mean": "np", "vol": "conformal", "h": 1, "mu": 0.0, "sd": 0.5, "y": y})
+    z = 1.6448536
+    rec["lo"], rec["hi"] = -z * rec["sd"], z * rec["sd"]
+    out = apply_aci(rec, "conformal", alpha, gamma=0.05)
+    aci = out[out["vol"] == "aci"].iloc[500:]  # après la phase d'adaptation
+    cov_static = ((rec["y"] >= rec["lo"]) & (rec["y"] <= rec["hi"])).mean()
+    cov_aci = ((aci["y"] >= aci["lo"]) & (aci["y"] <= aci["hi"])).mean()
+    assert cov_static < 0.6 and abs(cov_aci - 0.9) < 0.03
+
+
+def test_aci_live_scale_widens_after_misses():
+    from ko_forecast.evaluation import aci_live_scale
+
+    ev = pd.DataFrame({"model": "np+aci", "h": 1, "origin": pd.bdate_range("2026-01-01", periods=10),
+                       "y": 1.0, "lo": -0.1, "hi": 0.1})
+    assert aci_live_scale(ev, "np+aci", 2, 0.1, 0.05)[0] > 1.0
+    assert aci_live_scale(ev, "np+aci", 2, 0.1, 0.05)[1] == 1.0  # aucune échéance à h=2

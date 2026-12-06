@@ -1,0 +1,7 @@
+comparaison,a,b,loss,n,mean_diff,stat,p_two_sided,p_a_better
+rendements vs cours en niveau (approche du notebook initial),np+ewma,np_level+ewma,ae,596,-0.001234046625785274,-2.416587894132149,0.015966619301062097,0.007983309650531048
+hyperparamètres Optuna vs configuration initiale,np+ewma,np_default+ewma,ae,596,-0.0006601522477468091,-2.0769750930722743,0.038232362822028305,0.019116181411014153
+"avec vs sans sous-jacents (PEP, XLP, S&P 500, VIX)",np_exog+ewma,np+ewma,ae,596,1.5132103724559124e-05,0.08572803534625156,0.9317114540537969,0.5341442729731016
+ensemble de graines vs graine unique,np_ens+ewma,np+ewma,ae,596,-3.277160400057673e-05,-0.23634168852883441,0.8132488765269277,0.40662443826346384
+NeuralProphet entraîné vs modèle fondation Chronos (zero-shot),np+ewma,chronos+ewma,ae,596,0.00010484534894812162,0.4519780040960841,0.651449546493388,0.674275226753306
+NeuralProphet vs marche aléatoire avec dérive,np+ewma,drift+ewma,ae,596,0.00019981725810432757,1.096914266642811,0.27312260836277524,0.8634386958186124
