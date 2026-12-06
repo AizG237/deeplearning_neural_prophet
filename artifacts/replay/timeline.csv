@@ -1,0 +1,7 @@
+date,kind,from,to,reason
+2019-04-05,vol,ewma,gjr_t,"gjr_t bat ewma (QLIKE -5.6525, DM p=0.002)"
+2020-09-01,vol,gjr_t,ewma,garde-fou : VaR de gjr_t mal calibrée (Kupiec p=0.047) -> ewma
+2020-12-24,vol,ewma,har,"har bat ewma (QLIKE -6.6755, DM p=0.010)"
+2021-08-02,vol,har,gjr_t,garde-fou : VaR de har mal calibrée (Kupiec p=0.035) -> gjr_t
+2019-04-22,mean,naive,drift,"drift bat naive (MASE 0.9866, DM p=0.041)"
+2023-10-30,mean,drift,naive,"naive bat drift (MASE 1.0000, DM p=0.046)"

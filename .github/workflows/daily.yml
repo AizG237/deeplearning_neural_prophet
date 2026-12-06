@@ -1,0 +1,60 @@
+# Boucle de production : chaque soir de bourse après la clôture US (22:30 UTC).
+#   données -> évaluation des prévisions échues + surveillance -> réentraînement (vendredi ou alerte)
+#   -> prévision du jour -> commit des résultats (data/, artifacts/) -> Streamlit Cloud se met à jour.
+# Secrets requis (Settings > Secrets and variables > Actions) : MLFLOW_TRACKING_URI,
+# MLFLOW_TRACKING_USERNAME, MLFLOW_TRACKING_PASSWORD (token DagsHub).
+name: daily-pipeline
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Tâche à lancer"
+        type: choice
+        options: [daily, retrain, backtest, replay]
+        default: daily
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+      MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+      MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+          enable-cache: true
+      - name: Installer (torch CPU)
+        run: uv sync --frozen --extra train
+      - name: Lancer la tâche
+        run: |
+          TASK="${{ github.event.inputs.task || 'daily' }}"
+          case "$TASK" in
+            daily)    uv run ko daily ;;
+            retrain)  uv run ko update-data && uv run ko retrain && uv run ko predict ;;
+            backtest) uv run ko backtest ;;
+            replay)   uv run ko replay ;;
+          esac
+      - name: Publier les résultats
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add data/raw artifacts
+          if git diff --cached --quiet; then echo "Rien à publier"; exit 0; fi
+          git commit -m "data: mise à jour automatique du $(date -u +%Y-%m-%d)"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
