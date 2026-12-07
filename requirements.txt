@@ -1,0 +1,18 @@
+# Dépendances de l'application Streamlit (local et Streamlit Community Cloud).
+#
+# Python 3.11 est recommandé : Streamlit 1.68 demande au moins 3.11 et
+# NeuralProphet 0.9 s'arrête à 3.12.
+#
+# NeuralProphet 0.9 exige numpy < 2 et OpenCV 4.10 accepte numpy 1.26.
+# L'index CPU de PyTorch évite de télécharger les bibliothèques CUDA.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+streamlit==1.68.0
+numpy==1.26.4
+pandas==2.2.3
+matplotlib==3.11.2
+torch==2.15.0+cpu
+opencv-python-headless==4.10.0.84
+Pillow==11.0.0
+safetensors==0.8.0
+neuralprophet==0.9.0

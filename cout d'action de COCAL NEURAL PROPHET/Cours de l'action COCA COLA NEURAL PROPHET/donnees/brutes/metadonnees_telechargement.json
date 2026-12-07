@@ -1,0 +1,41 @@
+{
+ "source": "Yahoo Finance, API chart (query1.finance.yahoo.com/v8/finance/chart)",
+ "telecharge_le_utc": "2026-12-06T11:38:30.098166+00:00",
+ "fenetre_demandee": [
+  "2010-01-01",
+  "2026-12-07"
+ ],
+ "series": {
+  "KO": {
+   "lignes": 4257,
+   "debut": "2010-01-04",
+   "fin": "2026-12-04"
+  },
+  "SP500": {
+   "lignes": 4257,
+   "debut": "2010-01-04",
+   "fin": "2026-12-04"
+  },
+  "VIX": {
+   "lignes": 4415,
+   "debut": "2010-01-04",
+   "fin": "2026-12-04"
+  },
+  "OIL": {
+   "lignes": 4263,
+   "debut": "2010-01-04",
+   "fin": "2026-12-04"
+  },
+  "EURUSD": {
+   "lignes": 4416,
+   "debut": "2010-01-01",
+   "fin": "2026-12-04"
+  },
+  "PEP": {
+   "lignes": 4257,
+   "debut": "2010-01-04",
+   "fin": "2026-12-04"
+  }
+ },
+ "sha256_16_KO_brut_csv": "0392cab0bbbbea49"
+}

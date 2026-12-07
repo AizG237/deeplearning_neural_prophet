@@ -1,0 +1,31 @@
+# Caches Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Environnements virtuels
+.venv/
+venv/
+
+# Secrets Streamlit (aucun n'est nécessaire pour cette application)
+.streamlit/secrets.toml
+
+# Jeu de données Kaggle complet (environ 700 Mo).
+# Les photos de test externe, elles, restent dans le dépôt.
+CNN Face Shape/donnees/primary_hf/
+
+# Tenseurs intermédiaires produits par le notebook (environ 300 Mo)
+CNN Face Shape/outputs/tensors/
+
+# Modèle de transfert learning, écarté car moins bon que le CNN de base
+CNN Face Shape/outputs/transfert/
+
+# Journaux d'entraînement TensorBoard
+**/journaux_entrainement/
+**/lightning_logs/
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+desktop.ini
+

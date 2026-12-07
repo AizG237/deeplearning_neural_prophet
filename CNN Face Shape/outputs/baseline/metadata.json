@@ -1,0 +1,1211 @@
+{
+  "tache": "classification multi-classe de la forme d'un visage (5 classes), CNN entraîné depuis zéro",
+  "classes": {
+    "noms_en": [
+      "heart",
+      "oblong",
+      "oval",
+      "round",
+      "square"
+    ],
+    "noms_fr": [
+      "Cœur",
+      "Oblong",
+      "Ovale",
+      "Rond",
+      "Carré"
+    ]
+  },
+  "framework": "PyTorch",
+  "architecture": "4 blocs Conv3x3+BN+ReLU+MaxPool+Dropout(0.10) (16/32/64/128, premier bloc en stride 2), AdaptiveAvgPool, Dense(128)+ReLU+Dropout(0.30), Linear(5) ; embedding = Dense(128)",
+  "n_parametres": 115077,
+  "entree": {
+    "taille": [
+      160,
+      160,
+      3
+    ],
+    "layout": "NCHW",
+    "dtype": "float32",
+    "plage": [
+      0,
+      1
+    ],
+    "preprocessing": "photo -> recadrage visage YuNet (ou lettrebox+reflexion) 160x160 uint8 -> float32/255 NCHW ; normalisation moyenne/ecart du train DANS le graphe (buffers)"
+  },
+  "sortie": {
+    "nom": "logits natifs PyTorch, probabilites brutes dans l'ONNX",
+    "activation": "softmax dans l'ONNX ; application de la temperature cote application",
+    "decision": "argmax (pas de seuil : tache multi-classe)"
+  },
+  "sauvegarde": {
+    "format_principal": "model.safetensors (poids + buffers moyenne/ecart), charge via modele_pytorch.construire_modele()",
+    "formats": [
+      "model.safetensors",
+      "model_state_dict.pt",
+      "modele_pytorch.py",
+      "model.onnx"
+    ],
+    "onnx_ecart_max_vs_natif": 5.066394805908203e-07,
+    "onnx_mode": "exporteur historique (TorchScript), opset 17",
+    "verification_rechargement_ecart_max": 0.0
+  },
+  "calibration": {
+    "methode": "temperature scalaire sur les logits, ajustée sur la validation (NLL minimale) ; l'argmax ne change pas",
+    "ece_validation_avant": 0.04766473099589348,
+    "ece_validation_apres": 0.03162128314375877,
+    "logloss_validation_avant": 0.9953671155498993,
+    "logloss_validation_apres": 0.9924240390154179,
+    "ece_test_interne_brute": 0.03847152770173794,
+    "ece_test_interne_calibree": 0.03532347977161406,
+    "ece_test_externe_brute": 0.16967267041976475,
+    "ece_test_externe_calibree": 0.19449970614066167
+  },
+  "ood": {
+    "methode": "distance de Mahalanobis sur l'embedding Dense(128) (5 centroides sur train propre + copie augmentée, précision rétrecisée alpha=0.10) OU confiance calibrée trop faible",
+    "parametres": "ood_params.npz",
+    "regle": "HORS DOMAINE si distance > seuil_mahalanobis OU confiance < seuil_confiance",
+    "seuil_distance_mahalanobis": 7.188406485307932,
+    "seuil_confiance": 0.35015514492988586,
+    "acceptation": {
+      "validation": {
+        "mahalanobis": 0.95,
+        "confiance": 0.95,
+        "combine": 0.9025
+      },
+      "test_interne": {
+        "mahalanobis": 0.9561224489795919,
+        "confiance": 0.9428571428571428,
+        "combine": 0.8989795918367347
+      },
+      "test_externe": {
+        "mahalanobis": 0.9402654867256637,
+        "confiance": 0.915929203539823,
+        "combine": 0.8606194690265486
+      }
+    },
+    "images_hors_domaine": [
+      {
+        "fichier": "bruit.jpg",
+        "forme_predite_avant_refus": "Oblong",
+        "proba_supposee": 0.7251803278923035,
+        "confiance": 0.7251803278923035,
+        "distance_mahalanobis": 7.407000527690233,
+        "rejet_mahalanobis": true,
+        "rejet_confiance": false,
+        "verdict": "hors domaine"
+      },
+      {
+        "fichier": "damier.jpg",
+        "forme_predite_avant_refus": "Cœur",
+        "proba_supposee": 0.9736267924308777,
+        "confiance": 0.9736267924308777,
+        "distance_mahalanobis": 20.928943621540093,
+        "rejet_mahalanobis": true,
+        "rejet_confiance": false,
+        "verdict": "hors domaine"
+      },
+      {
+        "fichier": "degrade.jpg",
+        "forme_predite_avant_refus": "Oblong",
+        "proba_supposee": 0.5461574196815491,
+        "confiance": 0.5461574196815491,
+        "distance_mahalanobis": 7.34060945440624,
+        "rejet_mahalanobis": true,
+        "rejet_confiance": false,
+        "verdict": "hors domaine"
+      },
+      {
+        "fichier": "dessin_paysage.jpg",
+        "forme_predite_avant_refus": "Oblong",
+        "proba_supposee": 0.6127050518989563,
+        "confiance": 0.6127050518989563,
+        "distance_mahalanobis": 7.893413788401674,
+        "rejet_mahalanobis": true,
+        "rejet_confiance": false,
+        "verdict": "hors domaine"
+      },
+      {
+        "fichier": "uni.jpg",
+        "forme_predite_avant_refus": "Oblong",
+        "proba_supposee": 0.537267804145813,
+        "confiance": 0.537267804145813,
+        "distance_mahalanobis": 7.876673070442574,
+        "rejet_mahalanobis": true,
+        "rejet_confiance": false,
+        "verdict": "hors domaine"
+      },
+      {
+        "fichier": "visage_melange.jpg",
+        "forme_predite_avant_refus": "Cœur",
+        "proba_supposee": 0.5017414093017578,
+        "confiance": 0.5017414093017578,
+        "distance_mahalanobis": 14.577709941645347,
+        "rejet_mahalanobis": true,
+        "rejet_confiance": false,
+        "verdict": "hors domaine"
+      }
+    ]
+  },
+  "metriques": {
+    "validation": {
+      "accuracy": 0.61875,
+      "precision_macro": 0.6350048425689787,
+      "recall_macro": 0.61875,
+      "f1_macro": 0.6170724274530887,
+      "f1_weighted": 0.6170724274530887,
+      "logloss": 0.9924240390154179,
+      "ece": 0.03162128314375877,
+      "auc_ovr_macro": 0.8812109375,
+      "matrice_confusion": [
+        [
+          105,
+          24,
+          16,
+          14,
+          1
+        ],
+        [
+          12,
+          130,
+          13,
+          4,
+          1
+        ],
+        [
+          37,
+          24,
+          70,
+          26,
+          3
+        ],
+        [
+          14,
+          7,
+          28,
+          103,
+          8
+        ],
+        [
+          10,
+          12,
+          23,
+          28,
+          87
+        ]
+      ],
+      "par_classe": {
+        "Cœur": {
+          "precision": 0.5898876404494382,
+          "recall": 0.65625,
+          "f1": 0.621301775147929,
+          "support": 160
+        },
+        "Oblong": {
+          "precision": 0.6598984771573604,
+          "recall": 0.8125,
+          "f1": 0.7282913165266106,
+          "support": 160
+        },
+        "Ovale": {
+          "precision": 0.4666666666666667,
+          "recall": 0.4375,
+          "f1": 0.45161290322580644,
+          "support": 160
+        },
+        "Rond": {
+          "precision": 0.5885714285714285,
+          "recall": 0.64375,
+          "f1": 0.6149253731343284,
+          "support": 160
+        },
+        "Carré": {
+          "precision": 0.87,
+          "recall": 0.54375,
+          "f1": 0.6692307692307692,
+          "support": 160
+        }
+      },
+      "jeu": "validation"
+    },
+    "validation_brute": {
+      "accuracy": 0.61875,
+      "precision_macro": 0.6350048425689787,
+      "recall_macro": 0.61875,
+      "f1_macro": 0.6170724274530887,
+      "f1_weighted": 0.6170724274530887,
+      "logloss": 0.9953671155498993,
+      "ece": 0.04766473099589348,
+      "auc_ovr_macro": 0.8813359375,
+      "matrice_confusion": [
+        [
+          105,
+          24,
+          16,
+          14,
+          1
+        ],
+        [
+          12,
+          130,
+          13,
+          4,
+          1
+        ],
+        [
+          37,
+          24,
+          70,
+          26,
+          3
+        ],
+        [
+          14,
+          7,
+          28,
+          103,
+          8
+        ],
+        [
+          10,
+          12,
+          23,
+          28,
+          87
+        ]
+      ],
+      "par_classe": {
+        "Cœur": {
+          "precision": 0.5898876404494382,
+          "recall": 0.65625,
+          "f1": 0.621301775147929,
+          "support": 160
+        },
+        "Oblong": {
+          "precision": 0.6598984771573604,
+          "recall": 0.8125,
+          "f1": 0.7282913165266106,
+          "support": 160
+        },
+        "Ovale": {
+          "precision": 0.4666666666666667,
+          "recall": 0.4375,
+          "f1": 0.45161290322580644,
+          "support": 160
+        },
+        "Rond": {
+          "precision": 0.5885714285714285,
+          "recall": 0.64375,
+          "f1": 0.6149253731343284,
+          "support": 160
+        },
+        "Carré": {
+          "precision": 0.87,
+          "recall": 0.54375,
+          "f1": 0.6692307692307692,
+          "support": 160
+        }
+      }
+    },
+    "test_interne": {
+      "accuracy": 0.5959183673469388,
+      "precision_macro": 0.6073091602504551,
+      "recall_macro": 0.5957693332685968,
+      "f1_macro": 0.5907733612345077,
+      "f1_weighted": 0.5909418237335825,
+      "logloss": 0.9928428477963689,
+      "ece": 0.03532347977161406,
+      "auc_ovr_macro": 0.8781009784632101,
+      "matrice_confusion": [
+        [
+          132,
+          24,
+          27,
+          15,
+          2
+        ],
+        [
+          16,
+          157,
+          20,
+          1,
+          1
+        ],
+        [
+          53,
+          38,
+          72,
+          28,
+          4
+        ],
+        [
+          6,
+          5,
+          39,
+          128,
+          16
+        ],
+        [
+          13,
+          25,
+          22,
+          41,
+          95
+        ]
+      ],
+      "par_classe": {
+        "Cœur": {
+          "precision": 0.6,
+          "recall": 0.66,
+          "f1": 0.6285714285714286,
+          "support": 200
+        },
+        "Oblong": {
+          "precision": 0.6305220883534136,
+          "recall": 0.8051282051282052,
+          "f1": 0.7072072072072072,
+          "support": 195
+        },
+        "Ovale": {
+          "precision": 0.4,
+          "recall": 0.36923076923076925,
+          "f1": 0.384,
+          "support": 195
+        },
+        "Rond": {
+          "precision": 0.6009389671361502,
+          "recall": 0.6597938144329897,
+          "f1": 0.628992628992629,
+          "support": 194
+        },
+        "Carré": {
+          "precision": 0.8050847457627118,
+          "recall": 0.4846938775510204,
+          "f1": 0.6050955414012739,
+          "support": 196
+        }
+      },
+      "jeu": "test interne (testing_set Kaggle)"
+    },
+    "test_interne_brut": {
+      "accuracy": 0.5959183673469388,
+      "precision_macro": 0.6073091602504551,
+      "recall_macro": 0.5957693332685968,
+      "f1_macro": 0.5907733612345077,
+      "f1_weighted": 0.5909418237335825,
+      "logloss": 0.9948732263583345,
+      "ece": 0.03847152770173794,
+      "auc_ovr_macro": 0.8784254770378604,
+      "matrice_confusion": [
+        [
+          132,
+          24,
+          27,
+          15,
+          2
+        ],
+        [
+          16,
+          157,
+          20,
+          1,
+          1
+        ],
+        [
+          53,
+          38,
+          72,
+          28,
+          4
+        ],
+        [
+          6,
+          5,
+          39,
+          128,
+          16
+        ],
+        [
+          13,
+          25,
+          22,
+          41,
+          95
+        ]
+      ],
+      "par_classe": {
+        "Cœur": {
+          "precision": 0.6,
+          "recall": 0.66,
+          "f1": 0.6285714285714286,
+          "support": 200
+        },
+        "Oblong": {
+          "precision": 0.6305220883534136,
+          "recall": 0.8051282051282052,
+          "f1": 0.7072072072072072,
+          "support": 195
+        },
+        "Ovale": {
+          "precision": 0.4,
+          "recall": 0.36923076923076925,
+          "f1": 0.384,
+          "support": 195
+        },
+        "Rond": {
+          "precision": 0.6009389671361502,
+          "recall": 0.6597938144329897,
+          "f1": 0.628992628992629,
+          "support": 194
+        },
+        "Carré": {
+          "precision": 0.8050847457627118,
+          "recall": 0.4846938775510204,
+          "f1": 0.6050955414012739,
+          "support": 196
+        }
+      }
+    },
+    "test_externe": {
+      "accuracy": 0.37168141592920356,
+      "precision_macro": 0.4055716153062143,
+      "recall_macro": 0.3661040887020448,
+      "f1_macro": 0.36700352340398557,
+      "f1_weighted": 0.371315363976432,
+      "logloss": 1.7874458468902954,
+      "ece": 0.19449970614066167,
+      "auc_ovr_macro": 0.675272999610143,
+      "matrice_confusion": [
+        [
+          47,
+          24,
+          20,
+          21,
+          5
+        ],
+        [
+          17,
+          42,
+          20,
+          6,
+          1
+        ],
+        [
+          20,
+          22,
+          21,
+          11,
+          2
+        ],
+        [
+          22,
+          12,
+          15,
+          37,
+          4
+        ],
+        [
+          20,
+          16,
+          13,
+          13,
+          21
+        ]
+      ],
+      "par_classe": {
+        "Cœur": {
+          "precision": 0.373015873015873,
+          "recall": 0.4017094017094017,
+          "f1": 0.3868312757201646,
+          "support": 117
+        },
+        "Oblong": {
+          "precision": 0.3620689655172414,
+          "recall": 0.4883720930232558,
+          "f1": 0.4158415841584158,
+          "support": 86
+        },
+        "Ovale": {
+          "precision": 0.23595505617977527,
+          "recall": 0.27631578947368424,
+          "f1": 0.2545454545454545,
+          "support": 76
+        },
+        "Rond": {
+          "precision": 0.42045454545454547,
+          "recall": 0.4111111111111111,
+          "f1": 0.4157303370786517,
+          "support": 90
+        },
+        "Carré": {
+          "precision": 0.6363636363636364,
+          "recall": 0.25301204819277107,
+          "f1": 0.3620689655172414,
+          "support": 83
+        }
+      },
+      "jeu": "test externe (Pasupa et al.)"
+    },
+    "test_externe_brut": {
+      "accuracy": 0.37168141592920356,
+      "precision_macro": 0.4055716153062143,
+      "recall_macro": 0.3661040887020448,
+      "f1_macro": 0.36700352340398557,
+      "f1_weighted": 0.371315363976432,
+      "logloss": 1.7194752966773077,
+      "ece": 0.16967267041976475,
+      "auc_ovr_macro": 0.6758536407214721,
+      "matrice_confusion": [
+        [
+          47,
+          24,
+          20,
+          21,
+          5
+        ],
+        [
+          17,
+          42,
+          20,
+          6,
+          1
+        ],
+        [
+          20,
+          22,
+          21,
+          11,
+          2
+        ],
+        [
+          22,
+          12,
+          15,
+          37,
+          4
+        ],
+        [
+          20,
+          16,
+          13,
+          13,
+          21
+        ]
+      ],
+      "par_classe": {
+        "Cœur": {
+          "precision": 0.373015873015873,
+          "recall": 0.4017094017094017,
+          "f1": 0.3868312757201646,
+          "support": 117
+        },
+        "Oblong": {
+          "precision": 0.3620689655172414,
+          "recall": 0.4883720930232558,
+          "f1": 0.4158415841584158,
+          "support": 86
+        },
+        "Ovale": {
+          "precision": 0.23595505617977527,
+          "recall": 0.27631578947368424,
+          "f1": 0.2545454545454545,
+          "support": 76
+        },
+        "Rond": {
+          "precision": 0.42045454545454547,
+          "recall": 0.4111111111111111,
+          "f1": 0.4157303370786517,
+          "support": 90
+        },
+        "Carré": {
+          "precision": 0.6363636363636364,
+          "recall": 0.25301204819277107,
+          "f1": 0.3620689655172414,
+          "support": 83
+        }
+      }
+    },
+    "robustesse_corruptions_validation": {
+      "propre_sous_echantillon_validation": {
+        "accuracy": 0.604,
+        "precision_macro": 0.6256846566990175,
+        "recall_macro": 0.604,
+        "f1_macro": 0.6035903216142945,
+        "f1_weighted": 0.6035903216142945,
+        "logloss": 1.0128738303036826,
+        "ece": 0.03452115064859392,
+        "auc_ovr_macro": 0.87485,
+        "matrice_confusion": [
+          [
+            61,
+            14,
+            13,
+            11,
+            1
+          ],
+          [
+            7,
+            80,
+            10,
+            2,
+            1
+          ],
+          [
+            22,
+            13,
+            47,
+            16,
+            2
+          ],
+          [
+            8,
+            5,
+            19,
+            64,
+            4
+          ],
+          [
+            9,
+            6,
+            15,
+            20,
+            50
+          ]
+        ],
+        "par_classe": {
+          "Cœur": {
+            "precision": 0.5700934579439252,
+            "recall": 0.61,
+            "f1": 0.5893719806763285,
+            "support": 100
+          },
+          "Oblong": {
+            "precision": 0.6779661016949152,
+            "recall": 0.8,
+            "f1": 0.7339449541284404,
+            "support": 100
+          },
+          "Ovale": {
+            "precision": 0.4519230769230769,
+            "recall": 0.47,
+            "f1": 0.46078431372549017,
+            "support": 100
+          },
+          "Rond": {
+            "precision": 0.5663716814159292,
+            "recall": 0.64,
+            "f1": 0.6009389671361502,
+            "support": 100
+          },
+          "Carré": {
+            "precision": 0.8620689655172413,
+            "recall": 0.5,
+            "f1": 0.6329113924050633,
+            "support": 100
+          }
+        }
+      },
+      "luminosite_x0.70": {
+        "accuracy": 0.574,
+        "precision_macro": 0.5809417018454551,
+        "recall_macro": 0.5740000000000001,
+        "f1_macro": 0.5652498564888027,
+        "f1_weighted": 0.5652498564888027,
+        "logloss": 1.0702163598968661,
+        "ece": 0.034637195587158186,
+        "auc_ovr_macro": 0.859015,
+        "matrice_confusion": [
+          [
+            62,
+            19,
+            7,
+            8,
+            4
+          ],
+          [
+            9,
+            84,
+            5,
+            1,
+            1
+          ],
+          [
+            32,
+            16,
+            35,
+            14,
+            3
+          ],
+          [
+            13,
+            6,
+            13,
+            59,
+            9
+          ],
+          [
+            10,
+            9,
+            14,
+            20,
+            47
+          ]
+        ],
+        "par_classe": {
+          "Cœur": {
+            "precision": 0.49206349206349204,
+            "recall": 0.62,
+            "f1": 0.5486725663716814,
+            "support": 100
+          },
+          "Oblong": {
+            "precision": 0.6268656716417911,
+            "recall": 0.84,
+            "f1": 0.717948717948718,
+            "support": 100
+          },
+          "Ovale": {
+            "precision": 0.47297297297297297,
+            "recall": 0.35,
+            "f1": 0.40229885057471265,
+            "support": 100
+          },
+          "Rond": {
+            "precision": 0.5784313725490197,
+            "recall": 0.59,
+            "f1": 0.5841584158415841,
+            "support": 100
+          },
+          "Carré": {
+            "precision": 0.734375,
+            "recall": 0.47,
+            "f1": 0.573170731707317,
+            "support": 100
+          }
+        }
+      },
+      "luminosite_x1.35": {
+        "accuracy": 0.568,
+        "precision_macro": 0.6437964455528858,
+        "recall_macro": 0.568,
+        "f1_macro": 0.5617084642827314,
+        "f1_weighted": 0.5617084642827314,
+        "logloss": 1.112542482974193,
+        "ece": 0.03423165738582611,
+        "auc_ovr_macro": 0.86198,
+        "matrice_confusion": [
+          [
+            42,
+            7,
+            36,
+            14,
+            1
+          ],
+          [
+            2,
+            71,
+            21,
+            5,
+            1
+          ],
+          [
+            11,
+            5,
+            60,
+            21,
+            3
+          ],
+          [
+            3,
+            3,
+            12,
+            81,
+            1
+          ],
+          [
+            3,
+            2,
+            18,
+            47,
+            30
+          ]
+        ],
+        "par_classe": {
+          "Cœur": {
+            "precision": 0.6885245901639344,
+            "recall": 0.42,
+            "f1": 0.5217391304347826,
+            "support": 100
+          },
+          "Oblong": {
+            "precision": 0.8068181818181818,
+            "recall": 0.71,
+            "f1": 0.7553191489361702,
+            "support": 100
+          },
+          "Ovale": {
+            "precision": 0.40816326530612246,
+            "recall": 0.6,
+            "f1": 0.48582995951417,
+            "support": 100
+          },
+          "Rond": {
+            "precision": 0.48214285714285715,
+            "recall": 0.81,
+            "f1": 0.6044776119402985,
+            "support": 100
+          },
+          "Carré": {
+            "precision": 0.8333333333333334,
+            "recall": 0.3,
+            "f1": 0.4411764705882353,
+            "support": 100
+          }
+        }
+      },
+      "contraste_x0.70": {
+        "accuracy": 0.556,
+        "precision_macro": 0.5683090464204528,
+        "recall_macro": 0.5559999999999999,
+        "f1_macro": 0.5536004801930812,
+        "f1_weighted": 0.5536004801930812,
+        "logloss": 1.051849082362824,
+        "ece": 0.047586073935031885,
+        "auc_ovr_macro": 0.8637,
+        "matrice_confusion": [
+          [
+            50,
+            23,
+            15,
+            9,
+            3
+          ],
+          [
+            6,
+            83,
+            9,
+            2,
+            0
+          ],
+          [
+            19,
+            19,
+            43,
+            18,
+            1
+          ],
+          [
+            5,
+            6,
+            25,
+            50,
+            14
+          ],
+          [
+            6,
+            7,
+            20,
+            15,
+            52
+          ]
+        ],
+        "par_classe": {
+          "Cœur": {
+            "precision": 0.5813953488372093,
+            "recall": 0.5,
+            "f1": 0.5376344086021505,
+            "support": 100
+          },
+          "Oblong": {
+            "precision": 0.6014492753623188,
+            "recall": 0.83,
+            "f1": 0.6974789915966386,
+            "support": 100
+          },
+          "Ovale": {
+            "precision": 0.38392857142857145,
+            "recall": 0.43,
+            "f1": 0.4056603773584906,
+            "support": 100
+          },
+          "Rond": {
+            "precision": 0.5319148936170213,
+            "recall": 0.5,
+            "f1": 0.5154639175257731,
+            "support": 100
+          },
+          "Carré": {
+            "precision": 0.7428571428571429,
+            "recall": 0.52,
+            "f1": 0.611764705882353,
+            "support": 100
+          }
+        }
+      },
+      "bruit_gaussien_s15": {
+        "accuracy": 0.544,
+        "precision_macro": 0.611844737895158,
+        "recall_macro": 0.5439999999999999,
+        "f1_macro": 0.5200980443517758,
+        "f1_weighted": 0.5200980443517756,
+        "logloss": 1.1710404125753286,
+        "ece": 0.06086769568920135,
+        "auc_ovr_macro": 0.8511999999999998,
+        "matrice_confusion": [
+          [
+            36,
+            33,
+            19,
+            11,
+            1
+          ],
+          [
+            1,
+            93,
+            3,
+            3,
+            0
+          ],
+          [
+            8,
+            39,
+            38,
+            14,
+            1
+          ],
+          [
+            3,
+            14,
+            6,
+            75,
+            2
+          ],
+          [
+            6,
+            17,
+            10,
+            37,
+            30
+          ]
+        ],
+        "par_classe": {
+          "Cœur": {
+            "precision": 0.6666666666666666,
+            "recall": 0.36,
+            "f1": 0.4675324675324675,
+            "support": 100
+          },
+          "Oblong": {
+            "precision": 0.4744897959183674,
+            "recall": 0.93,
+            "f1": 0.6283783783783784,
+            "support": 100
+          },
+          "Ovale": {
+            "precision": 0.5,
+            "recall": 0.38,
+            "f1": 0.4318181818181818,
+            "support": 100
+          },
+          "Rond": {
+            "precision": 0.5357142857142857,
+            "recall": 0.75,
+            "f1": 0.625,
+            "support": 100
+          },
+          "Carré": {
+            "precision": 0.8823529411764706,
+            "recall": 0.3,
+            "f1": 0.44776119402985076,
+            "support": 100
+          }
+        }
+      },
+      "flou_gaussien_5x5": {
+        "accuracy": 0.584,
+        "precision_macro": 0.6413170822839347,
+        "recall_macro": 0.584,
+        "f1_macro": 0.5845107254977092,
+        "f1_weighted": 0.5845107254977091,
+        "logloss": 1.050682815128147,
+        "ece": 0.02635997927188874,
+        "auc_ovr_macro": 0.8703349999999999,
+        "matrice_confusion": [
+          [
+            48,
+            11,
+            27,
+            13,
+            1
+          ],
+          [
+            3,
+            78,
+            15,
+            3,
+            1
+          ],
+          [
+            9,
+            13,
+            55,
+            22,
+            1
+          ],
+          [
+            3,
+            3,
+            20,
+            71,
+            3
+          ],
+          [
+            4,
+            4,
+            20,
+            32,
+            40
+          ]
+        ],
+        "par_classe": {
+          "Cœur": {
+            "precision": 0.7164179104477612,
+            "recall": 0.48,
+            "f1": 0.5748502994011976,
+            "support": 100
+          },
+          "Oblong": {
+            "precision": 0.7155963302752294,
+            "recall": 0.78,
+            "f1": 0.7464114832535885,
+            "support": 100
+          },
+          "Ovale": {
+            "precision": 0.40145985401459855,
+            "recall": 0.55,
+            "f1": 0.4641350210970464,
+            "support": 100
+          },
+          "Rond": {
+            "precision": 0.5035460992907801,
+            "recall": 0.71,
+            "f1": 0.5892116182572614,
+            "support": 100
+          },
+          "Carré": {
+            "precision": 0.8695652173913043,
+            "recall": 0.4,
+            "f1": 0.547945205479452,
+            "support": 100
+          }
+        }
+      },
+      "niveaux_de_gris": {
+        "accuracy": 0.49,
+        "precision_macro": 0.6009612717564663,
+        "recall_macro": 0.48999999999999994,
+        "f1_macro": 0.47376549001427587,
+        "f1_weighted": 0.4737654900142758,
+        "logloss": 1.2404670106560798,
+        "ece": 0.054424173712730395,
+        "auc_ovr_macro": 0.83308,
+        "matrice_confusion": [
+          [
+            47,
+            9,
+            22,
+            21,
+            1
+          ],
+          [
+            11,
+            60,
+            23,
+            6,
+            0
+          ],
+          [
+            22,
+            3,
+            46,
+            29,
+            0
+          ],
+          [
+            6,
+            1,
+            16,
+            77,
+            0
+          ],
+          [
+            6,
+            3,
+            25,
+            51,
+            15
+          ]
+        ],
+        "par_classe": {
+          "Cœur": {
+            "precision": 0.5108695652173914,
+            "recall": 0.47,
+            "f1": 0.4895833333333333,
+            "support": 100
+          },
+          "Oblong": {
+            "precision": 0.7894736842105263,
+            "recall": 0.6,
+            "f1": 0.6818181818181818,
+            "support": 100
+          },
+          "Ovale": {
+            "precision": 0.3484848484848485,
+            "recall": 0.46,
+            "f1": 0.39655172413793105,
+            "support": 100
+          },
+          "Rond": {
+            "precision": 0.41847826086956524,
+            "recall": 0.77,
+            "f1": 0.5422535211267606,
+            "support": 100
+          },
+          "Carré": {
+            "precision": 0.9375,
+            "recall": 0.15,
+            "f1": 0.25862068965517243,
+            "support": 100
+          }
+        }
+      }
+    }
+  },
+  "entrainement": {
+    "optimiseur": "AdamW lr=1e-3, weight_decay=1e-4",
+    "perte": "CrossEntropyLoss label_smoothing=0.05",
+    "batch": 32,
+    "epoches": 40,
+    "meilleur_f1_macro_validation": 0.6170724274530887,
+    "augmentation": "flip horizontal p=0.5, rotation U[-8,8]deg, echelle U[0.94,1.06], translation +-4%, luminosite/contraste/gamma/saturation moderes, bruit p=0.20, flou p=0.12",
+    "graine": 42
+  },
+  "versions": {
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "python": "3.11.9",
+    "opencv": "5.1.0"
+  },
+  "fichiers_sha256": {
+    "courbes_entrainement.png": "2f24ae30038566b2b52307e732a66a2aee446b9cc8c6c5b63cff4cd4390821ca",
+    "gradcam.png": "b0fed8582cdaba1226c85eca699efe69da6e25afb8962c81fc6333dfad0832ad",
+    "historique.csv": "edf51cb61bcca7a6fe40c13642baa9c203145a7b29c0a4722ab0c08e987e403a",
+    "matrices_confusion.png": "03050862759e590fcaa45ef2bcf9a053fedb4fbc37d0ee359d095c227b9d63f2",
+    "model.onnx": "f670760e3bcd0176285e9536447432c226c726dcfe9c888fc0d48f1b7edb7e8f",
+    "model.safetensors": "771ae87d356f313496e07a6d91f8cca281b42d19777d491eaece444efce8d39d",
+    "model_state_dict.pt": "31af9db256d8e3c08001ca259584c450465927b040b2f027281bd77eed9c933f",
+    "modele_pytorch.py": "7a17444b9e947e06b6b96ccd524f19d90db40cb92c9ad4c123320d7452fe33fe",
+    "ood_params.npz": "696931bec055d0ead8fa7839db21d01ee37b439477d7c7c2a12156dd61806857",
+    "robustesse_corruptions.png": "de27550d25cfe4859f438c3de044225586fb9a1fc8d1df8b5ab39a6622c356ef"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "source": "Pasupa, Sunhem & Loo (2018), jeu publié sur GitHub dsmlr/faceshape (published_dataset)",
+  "url": "https://github.com/dsmlr/faceshape",
+  "archive": "https://codeload.github.com/dsmlr/faceshape/zip/refs/heads/master",
+  "role": "test externe uniquement : jamais utilisé pour entraîner, régler la température, fixer les seuils ou choisir le backbone",
+  "counts_by_class": {
+    "heart": 100,
+    "oblong": 100,
+    "oval": 100,
+    "round": 100,
+    "square": 100
+  },
+  "note": "Les photos dont le groupe de quasi-doublons touche le jeu Kaggle (entraînement, validation ou test interne) sont écartées des tenseurs d'évaluation ; les exclusions sont listées dans outputs/split_manifest.csv (decision = exclu_chevauchement). Mesure faite avant intégration : 413 des 497 fichiers uniques de ce jeu ont une empreinte SHA-256 identique à un fichier du jeu Kaggle principal — ce sont pour l'essentiel les mêmes photos. Il reste donc peu de photos vraiment nouvelles côté Pasupa ; le test externe est complété par le jeu minhquangbui/face-shapes (dossier external-test-minhquang)."
+}
