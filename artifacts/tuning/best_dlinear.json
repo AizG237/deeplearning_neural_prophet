@@ -1,0 +1,15 @@
+{
+  "mean": "dlinear",
+  "best_val_MASE": 1.0642850780633661,
+  "params": {
+    "input_size": 40,
+    "learning_rate": 0.00020889017803884432,
+    "max_steps": 300,
+    "moving_avg_window": 3
+  },
+  "validation": [
+    "2023-07-18",
+    "2024-07-01"
+  ],
+  "n_trials": 10
+}

@@ -1,0 +1,16 @@
+{
+  "mean": "vol_lstm",
+  "best_val_QLIKE": -7.613181456571906,
+  "params": {
+    "input_size": 22,
+    "learning_rate": 0.0001455597405252435,
+    "max_steps": 300,
+    "hidden_size": 16,
+    "n_layers": 1
+  },
+  "validation": [
+    "2023-07-18",
+    "2024-07-01"
+  ],
+  "n_trials": 10
+}

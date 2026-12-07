@@ -29,59 +29,91 @@ réentraînement champion / challenger (GitHub Actions) et simulation des politi
 | Faible mémoire de la moyenne | Ljung-Box (10 retards) p ≈ 2e-9, mais ACF très faibles | un AR-Net peut exploiter un signal, s'il existe hors échantillon |
 | Volatilité en grappes | Ljung-Box sur r² p ≈ 0 | intervalles adaptatifs (ACI) ; GARCH en complément |
 
-### 2. Étude principale : NeuralProphet contre références et état de l'art (`ko backtest`)
+### 2. Étude principale : NeuralProphet contre références, autres architectures et modèles fondation (`ko backtest`)
 
 Backtest glissant du 17/07/2024 au 04/12/2026 : 596 origines, 5 fenêtres de 120 séances, aucune donnée
-future. NeuralProphet est ré-entraîné toutes les 40 séances. MASE = erreur / erreur du naïf
-(sous 1 : meilleur que « demain = aujourd'hui »), moyenne des horizons 1 à 5.
+future. Les réseaux (NeuralProphet et neuralforecast) sont ré-entraînés toutes les 40 séances, avec des
+hyperparamètres choisis par Optuna sur la même fenêtre de validation, antérieure au test. MASE = erreur /
+erreur du naïf (sous 1 : meilleur que « demain = aujourd'hui »), moyenne des horizons 1 à 5.
 
-| Modèle | MASE | Exactitude directionnelle | Écart au naïf (DM, bilatéral) |
-|---|---|---|---|
-| Marche aléatoire avec dérive | 0,997 | 53 % | p = 0,55 |
-| **Naïf** (référence) | 1,000 | – | – |
-| Chronos-Bolt (modèle fondation, zero-shot) | 1,004 | 51 % | p = 0,49 |
-| **NeuralProphet, ensemble de 5 graines** | 1,009 | 51 % | p = 0,44 |
-| **NeuralProphet réglé** (modèle servi) | 1,012 | 52 % | p = 0,47 |
-| NeuralProphet + sous-jacents | 1,013 | 53 % | p = 0,32 |
-| NeuralProphet non réglé | 1,059 | 52 % | **p = 0,027 (pire)** |
-| NeuralProphet sur le cours en niveau (notebook initial) | 1,099 | 50 % | **p = 0,0002 (pire)** |
+| Modèle | Famille | MASE | Exactitude directionnelle | Écart au naïf (DM, bilatéral) |
+|---|---|---|---|---|
+| Marche aléatoire avec dérive | référence | 0,997 | 53 % | p = 0,55 |
+| **Naïf** (référence) | référence | 1,000 | – | – |
+| Chronos-2 | fondation (zero-shot) | 1,001 | 50 % | p = 0,91 |
+| Chronos-Bolt | fondation (zero-shot) | 1,004 | 51 % | p = 0,49 |
+| TimesFM 2.5 | fondation (zero-shot) | 1,005 | 51 % | p = 0,64 |
+| Chronos-2 + sous-jacents | fondation (zero-shot) | 1,007 | 50 % | p = 0,41 |
+| NeuralProphet + sous-jacents | AR-Net | 1,013 | 53 % | p = 0,32 |
+| **NeuralProphet, ensemble de 5 graines** | AR-Net | 1,014 | 50 % | p = 0,24 |
+| TiRex | fondation (zero-shot, xLSTM) | 1,015 | 49 % | p = 0,18 |
+| **NeuralProphet réglé** (modèle servi) | AR-Net | 1,021 | 49 % | p = 0,14 |
+| LSTM | récurrent | 1,035 | 49 % | **p = 0,029 (pire)** |
+| PatchTST | Transformer | 1,056 | 51 % | **p = 0,040 (pire)** |
+| NeuralProphet non réglé | AR-Net | 1,058 | 52 % | **p = 0,029 (pire)** |
+| TFT | Transformer | 1,086 | 48 % | **p = 0,0002 (pire)** |
+| N-HiTS | MLP | 1,097 | 52 % | **p = 0,002 (pire)** |
+| NeuralProphet sur le cours en niveau (notebook initial) | AR-Net | 1,111 | 49 % | **p = 0,0001 (pire)** |
+| DLinear | linéaire | 1,111 | 47 % | **p < 0,0001 (pire)** |
+| TFT + sous-jacents | Transformer | 1,148 | 47 % | **p < 0,0001 (pire)** |
 
 **Étude d'ablation** (Diebold-Mariano unilatéral, p < 0,05 : le premier est significativement meilleur) :
 
-| Choix de conception | p |
+| Comparaison | p |
 |---|---|
-| Log-rendements plutôt que cours en niveau | **0,008** |
-| Hyperparamètres Optuna plutôt que configuration initiale | **0,019** |
-| Ensemble de graines plutôt que graine unique | 0,41 |
-| Avec sous-jacents plutôt que sans | 0,53 |
-| NeuralProphet plutôt que Chronos | 0,67 (équivalents) |
+| Log-rendements plutôt que cours en niveau | **0,007** |
+| Hyperparamètres Optuna plutôt que configuration initiale | **0,048** |
+| Ensemble de graines plutôt que graine unique | 0,20 |
+| NeuralProphet avec sous-jacents plutôt que sans | 0,24 |
+| NeuralProphet plutôt que LSTM / PatchTST | 0,20 / 0,08 |
+| NeuralProphet plutôt que N-HiTS / TFT / DLinear | **0,006 / 0,003 / < 0,0001** |
+| NeuralProphet plutôt que Chronos-Bolt / Chronos-2 / TimesFM 2.5 / TiRex | 0,87 / 0,94 / 0,85 / 0,65 (équivalents) |
+| TFT avec sous-jacents plutôt que sans | 0,98 (sans est meilleur, bilatéral p = 0,03) |
+| Chronos-2 avec sous-jacents plutôt que sans | 0,96 (équivalents, bilatéral p = 0,09) |
+| Chronos-2 plutôt que Chronos-Bolt | 0,30 |
+| NeuralProphet plutôt que marche aléatoire avec dérive | 0,98 (la dérive est meilleure, bilatéral p = 0,04) |
 
 Lecture :
-- **Les choix de conception du deep learning comptent, et significativement** : passer des cours aux
-  rendements puis régler le réseau fait passer NeuralProphet de « significativement pire que le naïf »
-  (l'approche du notebook initial) à « au niveau du naïf ».
-- **Au niveau du naïf, c'est la limite du problème, pas celle du modèle** : le modèle fondation Chronos,
-  pré-entraîné sur un très grand corpus, fait exactement pareil. Une action très liquide est proche d'une
-  marche aléatoire ; l'autocorrélation détectée sur tout l'historique (Ljung-Box) ne se traduit pas en
-  gain hors échantillon.
-- **La graine compte autant que le réglage** : le meilleur essai Optuna (MASE de validation 1,017) donne
-  1,058 ± 0,038 sur 5 graines. D'où l'ensemble de graines, et un test jamais utilisé pour un choix.
-- **Sous-jacents** : seul le VIX a une importance par permutation positive (+1,4 % d'erreur quand on le
-  mélange) ; PEP, XLP et le S&P 500 n'apportent rien au-delà du passé de KO.
+- **Aucune architecture ne bat le naïf**, ni MLP (N-HiTS), ni récurrente (LSTM), ni Transformer (PatchTST,
+  TFT), ni linéaire (DLinear), ni les modèles fondation de 2025 (Chronos-2, TimesFM 2.5, TiRex). La
+  conclusion ne tient donc pas à NeuralProphet : le rendement moyen d'une action très liquide est quasi
+  imprévisible à 1-5 séances. L'autocorrélation détectée sur tout l'historique (Ljung-Box) ne se traduit
+  pas en gain hors échantillon.
+- **Plus le réseau est flexible, plus il perd** : entraînés sur une seule série bruitée, LSTM, PatchTST,
+  TFT, N-HiTS et DLinear sont significativement pires que le naïf, alors que NeuralProphet (AR-Net
+  régularisé, `ar_reg`) et les modèles fondation, qui prévoient des rendements proches de zéro, restent à
+  son niveau. NeuralProphet bat significativement N-HiTS, TFT et DLinear.
+- **Les choix de conception comptent** : passer des cours aux rendements puis régler le réseau fait passer
+  NeuralProphet de « significativement pire que le naïf » (approche du notebook initial) à « au niveau du
+  naïf ».
+- **Les sous-jacents n'aident pas**, quelle que soit l'architecture : sans effet sur NeuralProphet et
+  Chronos-2, nuisibles pour TFT (plus de variables, plus de sur-apprentissage).
+- **Écart de validation à test** : les MASE de validation des réseaux neuralforecast étaient déjà au-dessus
+  de 1 (1,05 à 1,16, voir `artifacts/tuning/best_*.json`) ; le test le confirme.
+- **La graine compte autant que le réglage** : le meilleur essai Optuna de NeuralProphet (MASE de
+  validation 1,017) donne 1,058 ± 0,038 sur 5 graines. D'où l'ensemble de graines, et un test jamais
+  utilisé pour un choix. Le chiffre de NeuralProphet réglé (1,021) varie d'un recalcul à l'autre dans
+  cette marge.
 
 ### 3. Incertitude : la prévision conforme adaptative tient ses promesses
 
 | Intervalle à 90 % autour de NeuralProphet | Couverture | VaR 95 % à 1 jour : dépassements | Kupiec p | Christoffersen p |
 |---|---|---|---|---|
-| **Conforme adaptatif (ACI)**, en production | **89,7 %** | 3,9 % | 0,18 | 0,90 |
-| Conforme statique | 85,7 % | 5,0 % | 0,97 | 0,64 |
-| GARCH(1,1) (complément) | 90,0 % | 4,2 % | 0,35 | 0,14 |
-| EWMA (complément) | 89,1 % | 4,5 % | 0,59 | 0,11 |
+| **Conforme adaptatif (ACI)**, en production | **89,7 %** | 4,5 % | 0,59 | 0,83 |
+| Conforme statique | 85,5 % | 5,5 % | 0,55 | 0,48 |
+| GARCH(1,1) (complément) | 89,4 % | 4,7 % | 0,73 | 0,10 |
+| EWMA (complément) | 89,0 % | 4,7 % | 0,73 | 0,10 |
 
 Le conforme statique sous-couvre, car la volatilité du test n'est pas celle de la validation. ACI
 corrige la largeur en ligne (pas γ = 0,05 fixé a priori ; de 0,01 à 0,1, la couverture reste entre 88 et
 90 %). GARCH fait aussi bien sur la couverture et mieux en QLIKE : le contrôle de promotion choisit entre
 les deux sur les 26 dernières semaines.
+
+**Un réseau sur la volatilité ?** Un LSTM sur la log-variance réalisée (Garman-Klass), réglé par Optuna
+sur la QLIKE de validation, ne fait pas mieux que les modèles économétriques : QLIKE -7,057 contre -7,081
+pour GARCH(1,1) et -7,059 pour HAR-RV (écarts non significatifs, DM p = 0,28 et 0,89). Ses intervalles
+sont trop larges (couverture 92 %, 2,7 % de dépassements de VaR au lieu de 5 %, Kupiec p = 0,005). Sur
+600 séances, GARCH(1,1), avec 3 paramètres, reste la référence à battre.
 
 ### 4. Compléments : réentraînement (simulation 2019-2026, `ko replay`)
 

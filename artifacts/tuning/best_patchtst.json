@@ -1,0 +1,17 @@
+{
+  "mean": "patchtst",
+  "best_val_MASE": 1.0863562724973854,
+  "params": {
+    "input_size": 40,
+    "learning_rate": 0.00027831120225930517,
+    "max_steps": 500,
+    "hidden_size": 32,
+    "patch_len": 16,
+    "dropout": 0.08129167045368307
+  },
+  "validation": [
+    "2023-07-18",
+    "2024-07-01"
+  ],
+  "n_trials": 10
+}

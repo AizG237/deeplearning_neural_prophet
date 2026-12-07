@@ -1,0 +1,16 @@
+{
+  "mean": "lstm",
+  "best_val_MASE": 1.0672708819743995,
+  "params": {
+    "input_size": 60,
+    "learning_rate": 0.0003100787040733138,
+    "max_steps": 300,
+    "hidden_size": 32,
+    "n_layers": 1
+  },
+  "validation": [
+    "2023-07-18",
+    "2024-07-01"
+  ],
+  "n_trials": 10
+}

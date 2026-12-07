@@ -1,0 +1,16 @@
+{
+  "mean": "tft",
+  "best_val_MASE": 1.0532566417902056,
+  "params": {
+    "input_size": 40,
+    "learning_rate": 0.00010715801651829383,
+    "max_steps": 1000,
+    "hidden_size": 32,
+    "dropout": 0.010711394319937423
+  },
+  "validation": [
+    "2023-07-18",
+    "2024-07-01"
+  ],
+  "n_trials": 10
+}

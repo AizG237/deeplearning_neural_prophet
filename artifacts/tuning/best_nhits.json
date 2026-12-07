@@ -1,0 +1,16 @@
+{
+  "mean": "nhits",
+  "best_val_MASE": 1.0948750950192374,
+  "params": {
+    "input_size": 20,
+    "learning_rate": 0.0001946905520402002,
+    "max_steps": 500,
+    "hidden_size": 64,
+    "dropout": 0.12799780302834324
+  },
+  "validation": [
+    "2023-07-18",
+    "2024-07-01"
+  ],
+  "n_trials": 10
+}

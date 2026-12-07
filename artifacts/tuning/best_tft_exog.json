@@ -1,0 +1,16 @@
+{
+  "mean": "tft_exog",
+  "best_val_MASE": 1.156136646308024,
+  "params": {
+    "input_size": 40,
+    "learning_rate": 0.0008497632297298514,
+    "max_steps": 1000,
+    "hidden_size": 16,
+    "dropout": 0.013607793208260355
+  },
+  "validation": [
+    "2023-07-18",
+    "2024-07-01"
+  ],
+  "n_trials": 10
+}
