@@ -1,0 +1,91 @@
+{
+  "taille": [
+    160,
+    160,
+    3
+  ],
+  "classes_en": [
+    "heart",
+    "oblong",
+    "oval",
+    "round",
+    "square"
+  ],
+  "classes_fr": [
+    "Cœur",
+    "Oblong",
+    "Ovale",
+    "Rond",
+    "Carré"
+  ],
+  "source_principale": "Kaggle niten19/face-shape-dataset (CC0), copie miroir Hugging Face bkprocovid19/face_shape (archive.zip, 670249355 octets comme l'original Kaggle), extraite dans donnees/primary_hf ; training_set pour train/validation, testing_set pour le test interne",
+  "source_externe": "GitHub dsmlr/faceshape (Pasupa, Sunhem & Loo, 2018), published_dataset + Kaggle minhquangbui/face-shapes (5 classes communes) ; les exemplaires déjà présents dans Kaggle sont écartés par les groupes (decision dans split_manifest.csv)",
+  "recadrage": "YuNet 2023mar : côté = max(1.45*largeur_visage, 1.30*hauteur_visage), centre décalé de -4% du côté vers le haut ; repli letterbox+reflexion si aucun visage",
+  "modele_detecteur": "face_detection_yunet_2023mar.onnx",
+  "seuil_groupe_distance": 4.0,
+  "n_groupes": 5409,
+  "n_groupes_multi": 454,
+  "n_photos_groupes_mixtes": 63,
+  "effectifs": {
+    "train": 3194,
+    "validation": 800,
+    "test_interne": 980,
+    "test_externe": 452
+  },
+  "effectifs_par_classe": {
+    "train": [
+      638,
+      640,
+      640,
+      638,
+      638
+    ],
+    "validation": [
+      160,
+      160,
+      160,
+      160,
+      160
+    ],
+    "test_interne": [
+      200,
+      195,
+      195,
+      194,
+      196
+    ],
+    "test_externe": [
+      117,
+      86,
+      76,
+      90,
+      83
+    ]
+  },
+  "exclus": {
+    "train": 3194,
+    "validation": 800,
+    "test_interne": 980,
+    "test_externe": 452,
+    "exclu_chevauchement": 452,
+    "exclu_etiquettes_mixes": 63
+  },
+  "taux_detection_visage": {
+    "train": 0.9987476518472135,
+    "validation": 0.99875,
+    "test_interne": 0.9989795918367347,
+    "test_externe": 1.0
+  },
+  "moyenne_train": [
+    0.5638710888070025,
+    0.4493377302711934,
+    0.3919625158356399
+  ],
+  "ecart_train": [
+    0.2930234052240309,
+    0.26025264303302637,
+    0.25441671070396277
+  ],
+  "graine": 42,
+  "version_preparation": 1
+}
