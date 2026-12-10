@@ -17,6 +17,7 @@ réentraînement champion / challenger (GitHub Actions) et simulation des politi
 
 - Travail initial : [notebooks/00_version_initiale_fono.ipynb](notebooks/00_version_initiale_fono.ipynb) (PR #1), revu dans [REVIEW.md](REVIEW.md)
 - Méthode détaillée : [docs/METHODE.md](docs/METHODE.md)
+- L'application sert aussi un second modèle du projet : un **CNN de formes de visage** (voir « L'application Streamlit »)
 
 ## Résultats
 
@@ -123,7 +124,9 @@ Un modèle jamais réentraîné voit sa VaR se dégrader (5,9 % de dépassements
 
 ## L'application Streamlit
 
-`app/streamlit_app.py`, sept onglets :
+`app/streamlit_app.py` : deux pages, au choix dans la barre latérale.
+
+### Page « Coca-Cola : prévision NeuralProphet » (`app/ko_page.py`), sept onglets :
 1. **Analyse du cours** : cours, volatilité glissante, distribution, ACF, tests de stationnarité, sous-jacents ;
 2. **Prévision NeuralProphet** : 5 prochaines séances avec intervalle ACI, comparée au naïf ;
 3. **Dans le modèle** : hyperparamètres, courbes d'apprentissage, saillance des retards, importance des
@@ -133,8 +136,27 @@ Un modèle jamais réentraîné voit sa VaR se dégrader (5,9 % de dépassements
 6. **Compléments : volatilité** : GARCH & co, simulation des politiques de réentraînement ;
 7. **Méthode**.
 
-L'application ne fait que lire `data/` et `artifacts/` : ni torch ni NeuralProphet ne sont installés sur
-Streamlit Cloud (`app/requirements.txt` : streamlit, pandas, numpy, plotly).
+Cette page ne fait que lire `data/` et `artifacts/` : NeuralProphet n'est pas installé sur Streamlit Cloud.
+
+### Page « Formes de visage : CNN » (`app/cnn_page.py`)
+Un CNN PyTorch entraîné depuis zéro (4 blocs convolutifs, 5 formes : cœur, oblong, ovale, rond, carré),
+issu du notebook [cnn_face_shape/cnn_face_shape_pytorch.ipynb](cnn_face_shape/cnn_face_shape_pytorch.ipynb)
+(branche `yannick`). On dépose une photo ou on choisit un exemple ; l'application :
+- détecte et recadre le visage (YuNet, OpenCV), puis le ramène en 160 × 160 comme à l'entraînement ;
+- donne les probabilités corrigées par une température calculée en validation ;
+- **refuse de répondre** si la photo est trop loin des données d'entraînement (distance de Mahalanobis
+  sur l'embedding, ou confiance trop basse ; seuils fixés en validation). Les 6 images fabriquées hors
+  domaine sont toutes refusées ;
+- affiche la carte **Grad-CAM** de la décision, et les résultats : exactitude 0,619 en validation, 0,596
+  sur le test interne, 0,372 sur le test externe (autre jeu de photos). Le transfert depuis MobileNetV2
+  a été essayé puis écarté (0,511 en validation).
+
+Les poids (`cnn_face_shape/outputs/baseline/model.safetensors`, 0,5 Mo) sont versionnés. Le dépôt ne
+garde qu'un exemple par forme des jeux de test externes ; les jeux complets (943 photos, 120 Mo) restent
+sur la branche `yannick`.
+
+`app/requirements.txt` : streamlit, pandas, numpy, plotly, et pour le CNN torch (CPU), safetensors,
+OpenCV headless et Pillow.
 
 ## Architecture
 
@@ -153,8 +175,11 @@ src/ko_forecast/
   experiments.py           Optuna (NeuralProphet et réseaux neuralforecast), sensibilité à la graine
   np_analysis.py           courbes d'apprentissage, saillance, importance des sous-jacents
   gate.py, ledger.py, monitoring.py, pipeline.py, replay.py, tracking.py   production et MLflow
-app/streamlit_app.py       application
-tests/                     tests (pas de fuite temporelle, métriques, NeuralProphet, neuralforecast, conforme, ACI)
+app/streamlit_app.py       application : navigation entre les deux pages
+app/ko_page.py             page Coca-Cola (NeuralProphet)
+app/cnn_page.py            page Formes de visage (charge cnn_face_shape/app_streamlit.py)
+cnn_face_shape/            projet CNN : notebook, modèle (outputs/baseline/), détecteur YuNet, exemples
+tests/                     tests (pas de fuite temporelle, métriques, NeuralProphet, neuralforecast, conforme, ACI, CNN)
 ```
 
 ## Installation et commandes

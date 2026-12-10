@@ -1,0 +1,11 @@
+{
+  "source": "Kaggle minhquangbui/face-shapes (Apache 2.0), téléchargé via kagglehub.dataset_download",
+  "url": "https://www.kaggle.com/datasets/minhquangbui/face-shapes",
+  "role": "test externe uniquement, avec le jeu Pasupa et al. : jamais utilisé pour entraîner, régler la température, fixer les seuils ou choisir le backbone",
+  "classes_kept": ["heart", "oblong", "oval", "round", "square"],
+  "classes_dropped": {
+    "diamond": "absent du jeu Kaggle principal (5 classes) : écarté du test externe",
+    "pear": "absent du jeu Kaggle principal (5 classes) : écarté du test externe"
+  },
+  "note": "Recouvrement avec le jeu principal mesuré avant intégration : 1 seul fichier SHA-256 identique sur 589 images. Les quasi-doublons éventuels sont en plus écartés par les groupes du notebook (voir outputs/split_manifest.csv)."
+}

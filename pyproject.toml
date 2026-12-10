@@ -1,7 +1,7 @@
 [project]
 name = "ko-forecast"
 version = "0.2.0"
-description = "Prévision du cours et de la volatilité de Coca-Cola (KO) : baselines, NeuralProphet, GARCH, MLflow et boucle de réentraînement"
+description = "Prévision du cours de Coca-Cola (KO) par NeuralProphet, avec MLflow et réentraînement ; CNN de formes de visage dans l'application"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
@@ -36,6 +36,13 @@ bench = [
 app = [
     "streamlit>=1.50",
     "plotly>=5.24",
+]
+# Page « Formes de visage » de l'application : inférence du CNN (torch CPU), détection YuNet (OpenCV).
+cnn = [
+    "torch==2.5.1",
+    "safetensors>=0.4",
+    "opencv-python-headless>=4.8,<4.11",
+    "pillow>=10",
 ]
 dev = ["pytest>=8"]
 
