@@ -1,7 +1,7 @@
-"""Application Streamlit : analyse du cours de Coca-Cola (KO) et prévision par NeuralProphet.
+"""Page « Coca-Cola » : analyse du cours de Coca-Cola (KO) et prévision par NeuralProphet.
 
-L'application ne fait que LIRE les fichiers produits par le pipeline (data/ et artifacts/) :
-ni torch ni NeuralProphet ne sont installés sur Streamlit Community Cloud.
+La page ne fait que LIRE les fichiers produits par le pipeline (data/ et artifacts/) :
+NeuralProphet n'est pas installé sur Streamlit Community Cloud.
 """
 from __future__ import annotations
 
@@ -40,8 +40,6 @@ FAMILY = {"naive": "Référence", "drift": "Référence", "ma20": "Référence",
           "chronos2_exog": "Fondation (zero-shot)", "timesfm": "Fondation (zero-shot)", "tirex": "Fondation (zero-shot)"}
 VOL_LABELS = {"aci": "conforme adaptatif (ACI)", "conformal": "conforme", "ewma": "EWMA", "garch": "GARCH(1,1)",
               "gjr_t": "GJR-GARCH-t", "har": "HAR-RV", "vol_lstm": "LSTM sur la volatilité réalisée"}
-
-st.set_page_config(page_title="KO : prévision par NeuralProphet", page_icon="📈", layout="wide")
 
 
 # --------------------------------------------------------------------------- lecture
