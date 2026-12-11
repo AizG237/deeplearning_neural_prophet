@@ -1,8 +1,8 @@
 {
-  "sha256": "f19437944b8fd18feaf06d6abfedb4a5e60d79d11a8c66a727e0770300817ec2",
-  "rows": 3002,
+  "sha256": "8304b7fa4941890a74aff6186d524c4333b94ff520f8d64625aa00aa88c9d426",
+  "rows": 3003,
   "first": "2015-01-02",
-  "last": "2026-12-09",
+  "last": "2026-12-10",
   "columns": [
     "KO_Open",
     "KO_High",
@@ -15,5 +15,5 @@
     "GSPC_AdjClose",
     "VIX_AdjClose"
   ],
-  "downloaded_at": "2026-12-10T10:35:23+00:00"
+  "downloaded_at": "2026-12-11T11:40:15+00:00"
 }
