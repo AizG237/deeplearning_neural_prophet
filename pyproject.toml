@@ -8,7 +8,7 @@ dependencies = [
     "numpy>=1.26,<2.0",
     "pandas>=2.1,<2.3",
     "scipy>=1.11",
-    "pyarrow>=15",
+    "pyarrow>=15,<26",       # pyarrow 26 exige numpy >= 2 (numpy < 2 imposé par NeuralProphet 0.9)
     "statsmodels>=0.14",
     "arch>=7.0",
     "yfinance>=0.2.50",

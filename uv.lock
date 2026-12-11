@@ -1188,7 +1188,7 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.1,<2.3" },
     { name = "pillow", marker = "extra == 'cnn'", specifier = ">=10" },
     { name = "plotly", marker = "extra == 'app'", specifier = ">=5.24" },
-    { name = "pyarrow", specifier = ">=15" },
+    { name = "pyarrow", specifier = ">=15,<26" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "safetensors", marker = "extra == 'cnn'", specifier = ">=0.4" },
     { name = "scipy", specifier = ">=1.11" },

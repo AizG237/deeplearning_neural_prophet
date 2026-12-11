@@ -1,12 +1,15 @@
 # Dépendances de l'application Streamlit (Streamlit Community Cloud, Python 3.11).
 # Page Coca-Cola : lit les résultats produits par le pipeline (pas de NeuralProphet ici).
 # Page Formes de visage : inférence du CNN, d'où torch en version CPU (l'index CPU évite ~2,5 Go de CUDA).
+# Versions figées sur celles validées en local (uv.lock) : numpy reste < 2 (NeuralProphet 0.9),
+# et pyarrow 26+ exige numpy >= 2 (« pyarrow requires NumPy 2.0 or newer »).
 --extra-index-url https://download.pytorch.org/whl/cpu
-streamlit>=1.50,<2
-pandas>=2.1,<2.3
-numpy>=1.26,<2
-plotly>=5.24,<7
+streamlit==1.68.0
+pandas==2.2.3
+numpy==1.26.4
+pyarrow==19.0.1
+plotly==7.2.0
 torch==2.5.1+cpu
-safetensors>=0.4
-opencv-python-headless>=4.8,<4.11
-pillow>=10
+safetensors==0.8.0
+opencv-python-headless==4.10.0.84
+pillow==13.0.0
