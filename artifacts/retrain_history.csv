@@ -1,3 +1,4 @@
 date,cutoff,trigger,eval_source,previous,champion,changed,mean_reason,vol_reason,champion_MASE,champion_QLIKE,mlflow_version,registry
 2026-12-06T19:29:00+00:00,2026-12-04,initialisation,backtest,np+aci,np+aci,False,aucun challenger significativement meilleur : statu quo,aucun challenger significativement meilleur : statu quo,0.9847056172688554,-6.6508490076663795,3,local
 2026-12-06T21:04:30+00:00,2026-12-04,manuel,backtest,np+aci,np+aci,False,aucun challenger significativement meilleur : statu quo,aucun challenger significativement meilleur : statu quo,0.9856688573420859,-6.657976261997087,1,dagshub
+2026-12-12T12:01:50+00:00,2026-12-11,planifié,backtest,np+aci,np+aci,False,aucun challenger significativement meilleur : statu quo,aucun challenger significativement meilleur : statu quo,0.9691722359271798,-6.651600337187727,2,dagshub
