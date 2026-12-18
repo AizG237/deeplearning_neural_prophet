@@ -1,5 +1,5 @@
 {
-  "sha256": "edff7f9a51557e3c925d4500e0af6802b8cf0d7033f4c64eaed5a9cd3d14256b",
+  "sha256": "2261361ec246b718ba2012c83cda94f55e58925981af4f0c5351382efa4d2409",
   "rows": 3007,
   "first": "2015-01-02",
   "last": "2026-12-16",
@@ -15,5 +15,5 @@
     "GSPC_AdjClose",
     "VIX_AdjClose"
   ],
-  "downloaded_at": "2026-12-17T02:38:40+00:00"
+  "downloaded_at": "2026-12-18T01:37:28+00:00"
 }
